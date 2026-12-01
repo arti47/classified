@@ -75,7 +75,7 @@ function cleaned(box, starter) {
 function field(j) {
   const starter = beatStarter(j);
   const box = el("textarea", { class: "beat-box", rows: "3", "aria-label": "What happens?",
-    placeholder: "What happens?" });
+    placeholder: "What happens?", "data-bot": "beat-box", "data-bot-starter": starter, "data-bot-outcome": beatOutcome(j) || "" });
   box.value = j.story || starter;
   return { box, starter };
 }
@@ -90,8 +90,8 @@ export function beatWriter(j, { focus = false } = {}) {
     el("label", { class: "beat-k", text: "What happens?" }),
     box,
     el("div", { class: "beat-actions" },
-      el("button", { class: "btn ghost sm", type: "button", onclick: () => writeBeat(j.id, "", { skipped: true }) }, "Skip"),
-      el("button", { class: "btn primary sm", type: "button",
+      el("button", { class: "btn ghost sm", type: "button", "data-bot": "beat-skip", onclick: () => writeBeat(j.id, "", { skipped: true }) }, "Skip"),
+      el("button", { class: "btn primary sm", type: "button", "data-bot": "beat-write",
         onclick: () => {
           const t = cleaned(box, starter);
           if (!t) { box.focus(); showToast("Write a line, or Skip"); return; }
@@ -109,7 +109,7 @@ export function openBeatWriter(j) {
   const { box, starter } = field(j);
   const actions = [];
   if (j.story) actions.push({ label: "Clear", kind: "ghost", onClick: () => writeBeat(j.id, "") });
-  actions.push({ label: "Save", kind: "primary", onClick: () => {
+  actions.push({ label: "Save", kind: "primary", bot: "beat-save", onClick: () => {
     writeBeat(j.id, cleaned(box, starter));
   } });
   modal({

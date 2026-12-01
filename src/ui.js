@@ -39,7 +39,7 @@ export function modal(opts = {}) {
   // A locked modal is one step of a sequence the player must finish: no close button, no
   // Escape, no backdrop dismissal. Only its own actions move it on.
   const locked = opts.locked === true;
-  const closeBtn = el("button", { class: "icon-btn", "aria-label": "Close", type: "button" }, "✕");
+  const closeBtn = el("button", { class: "icon-btn", "aria-label": "Close", type: "button", "data-bot": "dialog-close" }, "✕");
 
   const head = el("div", { class: "modal-head" }, titleEl, locked ? null : closeBtn);
   const parts = [head, bodyEl];
@@ -48,8 +48,11 @@ export function modal(opts = {}) {
   if (opts.actions && opts.actions.length) {
     footEl = el("div", { class: "modal-foot" });
     for (const a of opts.actions) {
+      // data-bot tags are for the play bots (bots/adapters/classified): invisible, and named by
+      // what a control means, so a restyle never breaks them.
       const b = el("button", {
         class: "btn " + (a.kind || ""), type: "button",
+        "data-bot": a.bot || "dialog-action", "data-bot-label": a.label, "data-bot-kind": a.kind || "",
         onclick: () => {
           const keep = a.onClick ? a.onClick(api) : undefined;
           if (a.close !== false && keep !== false) api.close();
@@ -62,7 +65,8 @@ export function modal(opts = {}) {
 
   const dialog = el("div", {
     class: "modal", role: "dialog", "aria-modal": "true",
-    "aria-labelledby": titleEl.id
+    "aria-labelledby": titleEl.id,
+    "data-bot": "dialog", "data-bot-title": opts.title || "", "data-bot-kind": opts.bot || "", "data-bot-locked": locked ? "1" : "0"
   }, ...parts);
   if (opts.wide) dialog.style.maxWidth = "760px";
 
@@ -99,6 +103,7 @@ export function modal(opts = {}) {
       for (const a of actions) {
         footEl.appendChild(el("button", {
           class: "btn " + (a.kind || ""), type: "button",
+          "data-bot": a.bot || "dialog-action", "data-bot-label": a.label, "data-bot-kind": a.kind || "",
           onclick: () => { const keep = a.onClick ? a.onClick(api) : undefined; if (a.close !== false && keep !== false) api.close(); }
         }, a.label));
       }
@@ -125,7 +130,7 @@ export function modal(opts = {}) {
 
 export function showToast(text, kind = "", ms = 2600) {
   const root = document.getElementById("toastRoot");
-  const t = el("div", { class: "toast " + kind, text });
+  const t = el("div", { class: "toast " + kind, text, "data-bot": "toast", "data-bot-type": kind || "info" });
   root.appendChild(t);
   window.setTimeout(() => t.remove(), ms);
 }
@@ -148,7 +153,7 @@ export function confirmModal(message, opts = {}) {
 export function promptModal(message, opts = {}) {
   return new Promise(resolve => {
     let settled = false;
-    const input = el("input", { type: opts.type || "text", value: opts.value || "", id: "promptInput" });
+    const input = el("input", { type: opts.type || "text", value: opts.value || "", id: "promptInput", "data-bot": "prompt-input" });
     if (opts.placeholder) input.placeholder = opts.placeholder;
     const body = el("div", {},
       typeof message === "string" ? el("label", { class: "field-label", for: "promptInput", text: message }) : message,
@@ -177,7 +182,7 @@ export function chooseModal(title, items, opts = {}) {
     if (opts.intro) body.appendChild(el("p", { class: "small muted", text: opts.intro }));
     for (const it of items) {
       body.appendChild(el("button", {
-        class: "opt-btn", type: "button",
+        class: "opt-btn", type: "button", "data-bot": "option", "data-bot-key": it.key, "data-bot-label": it.label,
         onclick: () => { settled = true; resolve(it.key); m.close(); }
       },
         el("span", { class: "on-name" }, el("span", { text: it.label }), it.right ? el("span", { class: "mono small", text: it.right }) : null),
@@ -211,6 +216,7 @@ export function tileModal(title, sections, opts = {}) {
       for (const it of sec.items) {
         grid.appendChild(el("button", {
           class: "tp-tile" + (it.dim ? " is-dim" : ""), type: "button", "aria-label": it.aria || it.label,
+          "data-bot": "tile", "data-bot-key": it.key, "data-bot-label": it.label,
           onclick: () => pick(it.key)
         },
           it.icon ? el("span", { class: "tp-ico" }, icon(it.icon)) : null,
@@ -222,7 +228,7 @@ export function tileModal(title, sections, opts = {}) {
     for (const sec of sections) {
       if (sec.folded) {
         const more = el("div", {});
-        const btn = el("button", { class: "btn ghost block tp-more", type: "button",
+        const btn = el("button", { class: "btn ghost block tp-more", type: "button", "data-bot": "tile-more",
           onclick: () => { btn.remove(); drawSection({ ...sec, folded: false }, more); } }, sec.foldLabel || "More");
         body.appendChild(btn);
         body.appendChild(more);

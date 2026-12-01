@@ -8,7 +8,7 @@ const ROUTES = {
   home: { label: "Home", icon: "◉", title: "Classified", render: h => imp("./onboard.js", m => m.renderHome(h)) },
   mission: { label: "Mission", nav: "Mission", icon: "◈", title: "Mission", render: h => imp("./mission.js", m => m.renderMission(h)) },
   files: { label: "Files", nav: "Files", icon: "≡", title: "Files", render: h => imp("./screens.js", m => m.renderFiles(h)) },
-  create: { label: "Create", icon: "✎", title: "Recruit", render: h => imp("./wizard.js", m => m.renderCreate(h)) },
+  create: { label: "Dossiers", icon: "✎", navIcon: "files", title: "Dossiers", render: h => imp("./wizard.js", m => m.renderCreate(h)) },
   sheet: { label: "Dossier", nav: "Agent", navIcon: "agent", icon: "🗂", title: "Agent", render: h => imp("./sheet.js", m => m.renderSheet(h)) },
   gear: { label: "Gear", icon: "⚙", title: "Gear", render: h => imp("./sheet.js", m => m.renderGear(h)) },
   combat: { label: "Combat", icon: "⚔", title: "Combat", render: h => imp("./combat.js", m => m.renderCombat(h)) },
@@ -34,7 +34,9 @@ function primaryTabs() {
  * the folder stays lit on every screen in it. Glossary is a dialog rather than a route, so it
  * rides in the Library strip as an action. */
 const FOLDERS = {
-  agent: { tab: "sheet", routes: ["sheet", "gear", "advance"] },
+  // Dossiers is the way to a second agent and back: recruit, switch, duplicate (the play bots
+  // found the redesign had left no road to it once an agent was open).
+  agent: { tab: "sheet", routes: ["sheet", "gear", "advance", "create"] },
   mission: { tab: "mission", routes: ["mission", "solo", "combat"] },
   files: { tab: "files", routes: ["rules", "play", "log", "settings"], also: ["files", "tutorial"], hideOn: ["files", "tutorial"],
     actions: [{ key: "glossary", label: "Glossary", run: () => import("./help.js").then(m => m.openGlossary()) }] }
@@ -60,7 +62,7 @@ function renderSubNav(route) {
   for (const key of folder.routes) {
     if (ROUTES[key].gated && !ROUTES[key].gated()) continue;
     strip.appendChild(el("button", {
-      class: "sub-tab", type: "button", dataset: { route: key },
+      class: "sub-tab", type: "button", dataset: { route: key, bot: "nav", botRoute: key },
       "aria-current": key === route ? "page" : null,
       onclick: () => { if (key !== current) navigate(key); }
     }, icon(ROUTES[key].navIcon || (hasIcon(key) ? key : "files")), el("span", { text: ROUTES[key].label })));
@@ -125,7 +127,7 @@ export function rebuildNav() {
     const r = ROUTES[key];
     if (r.gated && !r.gated()) continue;
     nav.appendChild(el("button", {
-      class: "nav-btn", type: "button", dataset: { route: key },
+      class: "nav-btn", type: "button", dataset: { route: key, bot: "nav", botRoute: key },
       onclick: () => navigate(key)
     },
       el("span", { class: "ico", "aria-hidden": "true" }, icon(r.navIcon || (hasIcon(key) ? key : "files"))),

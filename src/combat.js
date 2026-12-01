@@ -52,7 +52,7 @@ export function renderCombat(host) {
       el("h2", { text: "No fight running" }),
       el("p", { class: "muted explain", text:
         "Declaration runs slowest-first so the fastest characters declare last and act first. Actions resolve in reverse." }),
-      el("button", { class: "btn primary", type: "button", onclick: () => startCombat(host) }, "Start an encounter")));
+      el("button", { class: "btn primary", type: "button", onclick: () => startCombat(host), "data-bot": "encounter-start" }, "Start an encounter")));
     appendTools(host);
     return;
   }
@@ -66,7 +66,8 @@ export function renderCombat(host) {
       el("div", { class: "grow" },
         el("div", { class: "field-label", text: "Phase" }),
         el("div", { class: "phase-name", text: state.phase === "declaration" ? "Declaration" : "Action" })),
-      el("button", { class: "btn sm primary", type: "button", onclick: () => advancePhase(host) },
+      el("button", { class: "btn sm primary", type: "button", onclick: () => advancePhase(host),
+        "data-bot": "encounter-phase", "data-bot-round": String(state.round), "data-bot-phase": state.phase },
         state.phase === "declaration" ? "To Action" : "Next round")
     ),
     el("p", { class: "small muted explain", style: "margin-top:8px", text:
@@ -78,7 +79,7 @@ export function renderCombat(host) {
   const sec = el("div", { class: "section" },
     el("div", { class: "section-head" },
       el("div", { class: "section-title", text: state.phase === "declaration" ? "Declaration order (slowest first)" : "Action order (fastest first)" }),
-      el("button", { class: "btn sm", type: "button", onclick: () => openAddCombatant(host) }, "+ Add")));
+      el("button", { class: "btn sm", type: "button", onclick: () => openAddCombatant(host), "data-bot": "encounter-add" }, "+ Add")));
 
   // The table is the encounter (U19): every combatant a token on a felt lane by Speed, and a
   // tap on a token is everything you can do with them. The cards are the same controls laid
@@ -94,7 +95,7 @@ export function renderCombat(host) {
 
   host.appendChild(el("div", { class: "btn-row", style: "margin:16px 0" },
     el("button", { class: "btn", type: "button", onclick: () => openChaseManeuver(c) }, "Chase manoeuvre"),
-    el("button", { class: "btn danger", type: "button", onclick: async () => {
+    el("button", { class: "btn danger", type: "button", "data-bot": "encounter-end", onclick: async () => {
       if (await confirmModal("End the encounter?", { okLabel: "End" })) { Store.clearCombat(); renderCombat(host); }
     } }, "End encounter")
   ));
@@ -127,6 +128,8 @@ function initiativeRail(state, host) {
       el("span", { class: "ir-speed", text: String(sp), "aria-hidden": "true" }),
       el("span", { class: "ir-tokens" }, who.map(cb => el("button", {
         class: "ir-token" + (cb.acted ? " is-acted" : "") + (cb.characterId ? " is-pc" : ""), type: "button",
+        "data-bot": "combatant", "data-bot-id": cb.id, "data-bot-name": cb.name, "data-bot-speed": String(cb.speed),
+        "data-bot-wound": cb.wound || "none", "data-bot-pc": cb.characterId || "", "data-bot-acted": cb.acted ? "1" : "0",
         title: cb.name, "aria-label": `${cb.name}, Speed ${cb.speed}${cb.acted ? ", acted" : ""}`,
         onclick: () => tokenSheet(cb, host)
       }, cb.name)))));
@@ -300,13 +303,29 @@ function advancePhase(host) {
 }
 
 async function openAddCombatant(host) {
+  // A table on one device has several agents, and each belongs in the fight: the dossiers on
+  // this device not yet in it (found by the play bots — + Add could seat NPCs but no player).
+  const inFight = new Set((Store.combatState().combatants || []).map(cb => cb.characterId).filter(Boolean));
+  const party = Store.allCharacters().filter(ch => !inFight.has(ch.id));
   const kind = await chooseModal("Add to the encounter", [
+    party.length ? { key: "party", label: "Party member", desc: "An agent on this device: " + party.map(ch => ch.identity.name || "Unnamed").join(", ") + "." } : null,
     { key: "npc", label: "Generated NPC", desc: "Roll a stereotype from the book's tables." },
     { key: "osiris", label: "OSIRIS antagonist", desc: "One of the seven named villains." },
     { key: "animal", label: "Animal", desc: "Guard dog, shark, alligator, horse or piranha." },
     { key: "manual", label: "Manual entry", desc: "Just a name and a Speed." }
-  ]);
+  ].filter(Boolean));
   if (!kind) return;
+
+  if (kind === "party") {
+    const id = await chooseModal("Party member", party.map(ch => ({
+      key: ch.id, label: ch.identity.name || "Unnamed", right: "Speed " + derived(ch).speed,
+      desc: R.woundLevel(ch.state.wound).name
+    })));
+    const ch = id && Store.getCharacter(id);
+    if (!ch) return;
+    addCombatant(host, { name: ch.identity.name || "Agent", speed: derived(ch).speed, characterId: ch.id, wound: ch.state.wound || "none" });
+    return;
+  }
 
   if (kind === "manual") {
     const name = await promptModal("Name", { title: "Add combatant" });
@@ -353,7 +372,7 @@ function addCombatant(host, opts) {
   mutate(host, s => {
     s.combatants.push({
       id: uid("cb"), name: opts.name, speed: opts.speed ?? 0, tiebreak: d100(),
-      wound: "none", acted: false, stunRounds: 0, npc: opts.npc || null,
+      wound: opts.wound || "none", acted: false, stunRounds: 0, npc: opts.npc || null,
       characterId: opts.characterId || null
     });
   });

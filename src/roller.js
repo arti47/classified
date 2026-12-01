@@ -121,7 +121,18 @@ export function presentResult(res, { character, onDone, extra, title } = {}) {
 
   // The result as a moment (U10): the dice, the number and the stamp, with the d100 track as
   // the one picture under them. The arithmetic and the band table are a tap away in Details.
-  body.appendChild(el("div", { class: "roll-result is-cinema" }, diceFaces(d100Faces(res.roll), { tens: true }), rollEl, qEl));
+  const resultEl = el("div", { class: "roll-result is-cinema" }, diceFaces(d100Faces(res.roll), { tens: true }), rollEl, qEl);
+  // The play bots' referee reads the result from here (bots/adapters/classified): what was
+  // rolled against what, and the Quality the app gave it.
+  const tagResult = () => Object.assign(resultEl.dataset, {
+    bot: "roll-result", botLabel: res.label, botSkill: res.skillKey || "", botRoll: String(res.roll),
+    botBase: String(res.baseChance), botStartdf: String(res.startDF), botSteps: String(res.steps), botDf: String(res.df),
+    botSc: String(res.successChance), botQuality: String(res.quality), botBasequality: String(res.baseQuality),
+    botHerospent: String(res.heroSpent), botCombat: res.isCombat ? "1" : "0",
+    botHero: character ? String(character.state.heroPoints || 0) : ""
+  });
+  tagResult();
+  body.appendChild(resultEl);
   landFeedback(res.quality === 1 || res.quality === 5);
   body.appendChild(d100Track(res.bands, res.roll));
   let bandsEl = bandsRow(res);
@@ -149,6 +160,7 @@ export function presentResult(res, { character, onDone, extra, title } = {}) {
     rollEl.textContent = String(res.roll);
     qEl.textContent = D.QUALITY_NAMES[res.quality] + (res.heroSpent ? ` (${res.heroSpent} Hero Point${res.heroSpent === 1 ? "" : "s"})` : "");
     qEl.className = "roll-quality q" + res.quality;
+    tagResult();
     const fresh = bandsRow(res);
     bandsEl.replaceWith(fresh);
     bandsEl = fresh;
@@ -169,7 +181,7 @@ export function presentResult(res, { character, onDone, extra, title } = {}) {
     row.appendChild(el("span", { class: "spacer" }));
     if (canImprove) {
       row.appendChild(el("button", {
-        class: "btn sm primary", type: "button",
+        class: "btn sm primary", type: "button", "data-bot": "hero-spend",
         onclick: () => {
           Store.updateActive(c => { c.state.heroPoints = Math.max(0, (c.state.heroPoints || 0) - 1); });
           character.state.heroPoints = Math.max(0, (character.state.heroPoints || 0) - 1);
@@ -181,7 +193,7 @@ export function presentResult(res, { character, onDone, extra, title } = {}) {
     }
     if (res.heroSpent > 0) {
       row.appendChild(el("button", {
-        class: "btn sm ghost", type: "button",
+        class: "btn sm ghost", type: "button", "data-bot": "hero-refund",
         onclick: () => {
           Store.updateActive(c => { c.state.heroPoints = (c.state.heroPoints || 0) + 1; });
           character.state.heroPoints = (character.state.heroPoints || 0) + 1;
@@ -200,7 +212,7 @@ export function presentResult(res, { character, onDone, extra, title } = {}) {
 
   m.setActions([
     { label: "Rules", kind: "ghost", close: false, onClick: () => openRulesTopic(res.isCombat ? "wounds" : "resolution") },
-    { label: "Done", kind: "primary", onClick: () => finish() }
+    { label: "Done", kind: "primary", bot: "roll-done", onClick: () => finish() }
   ]);
 
   function finish() {
@@ -305,6 +317,12 @@ export function openRoll(opts = {}) {
     const effective = D.stepDF(df, total);
     const sc = D.successChance(base, effective);
     const b = D.qualityBands(sc);
+    Object.assign(body.dataset, {
+      bot: "roll-setup", botLabel: label, botSkill: skillKey || "", botAttr: attrKey || "", botBase: String(base),
+      botDf: String(df), botSteps: String(total), botEffective: String(effective), botSc: String(sc),
+      botUntrained: mods.some(m => m.name === "Untrained" && m.locked) ? "1" : "0",
+      botAuto: String(mods.filter(m => m.locked && m.name !== "Untrained").reduce((t, m) => t + Number(m.value || 0), 0))
+    });
 
     clear(hero);
     hero.appendChild(el("div", { class: "rh-ring", role: "img", "aria-label": `Success Chance ${sc}` },
@@ -394,7 +412,7 @@ export function openRoll(opts = {}) {
     actions: [
       { label: "Cancel", kind: "ghost" },
       {
-        label: "Roll", kind: "primary", close: false,
+        label: "Roll", kind: "primary", close: false, bot: "roll-go",
         onClick: async () => {
           m.close();
           const rollValue = await getD100();
@@ -578,6 +596,9 @@ export function openAttack(character, weapon, options = {}) {
     });
     controls.appendChild(el("div", { class: "banner ok", style: "margin-top:12px",
       text: `Effective Damage Rank: ${dr || "none"}` }));
+    Object.assign(body.dataset, { bot: "attack-setup", botWeapon: weapon ? weapon.key || weapon.name : "", botHth: isHTH ? "1" : "0",
+      botTargetspeed: String(state.targetSpeed), botAction: state.action, botRange: state.rangeBand, botDr: dr || "",
+      botTarget: state.targetId || "", botSkill: skillKey || "" });
   }
   drawControls();
 
@@ -587,7 +608,7 @@ export function openAttack(character, weapon, options = {}) {
     actions: [
       { label: "Cancel", kind: "ghost" },
       {
-        label: "Attack", kind: "primary", close: false,
+        label: "Attack", kind: "primary", close: false, bot: "attack-go",
         onClick: async () => {
           m.close();
           const mods = [];
@@ -656,7 +677,8 @@ function woundByOrder(i) {
 }
 
 function damagePanel(res, damageRank, opts = {}) {
-  const wrap = el("div", { style: "margin-top:12px" });
+  const wrap = el("div", { style: "margin-top:12px", "data-bot": "damage", "data-bot-quality": String(res.quality),
+    "data-bot-dr": damageRank || "", "data-bot-wound": "none", "data-bot-bonus": String(opts.woundBonus || 0) });
 
   if (opts.jammed) {
     wrap.appendChild(el("div", { class: "banner warn", text: res.note }));
@@ -674,6 +696,8 @@ function damagePanel(res, damageRank, opts = {}) {
 
   let wound = R.woundFromHit(res.quality, damageRank);
   if (wound && opts.woundBonus) wound = woundByOrder(woundOrder(wound) + opts.woundBonus);
+  Object.assign(wrap.dataset, { bot: "damage", botQuality: String(res.quality), botDr: damageRank, botWound: wound || "none",
+    botBonus: String(opts.woundBonus || 0), botTarget: opts.targetId || "" });
 
   wrap.appendChild(el("div", { class: "banner ok" },
     el("b", { text: `Hit for a ${R.woundLevel(wound).name}` }),
@@ -692,12 +716,13 @@ function damagePanel(res, damageRank, opts = {}) {
     const cb = Store.combatState().combatants.find(x => x.id === opts.targetId);
     if (cb) {
       const applyRow = el("div", { class: "btn-row", style: "margin-top:10px" });
-      const btn = el("button", { class: "btn sm primary", type: "button" }, `Apply to ${cb.name}`);
+      const btn = el("button", { class: "btn sm primary", type: "button", "data-bot": "damage-apply" }, `Apply to ${cb.name}`);
       btn.addEventListener("click", async () => {
         btn.disabled = true;
         const applied = applyWoundToCombatant(opts.targetId, wound);
         if (!applied) { wrap.appendChild(el("div", { class: "banner warn", text: "That combatant has left the encounter." })); return; }
-        applyRow.replaceWith(el("div", { class: "banner ok" },
+        applyRow.replaceWith(el("div", { class: "banner ok", "data-bot": "damage-applied", "data-bot-was": applied.was,
+          "data-bot-incoming": wound, "data-bot-after": applied.wound },
           el("b", { text: `${applied.name} is now ${R.woundLevel(applied.wound).name}` }),
           el("div", { class: "small", text: applied.was === "none"
             ? "Their first wound of the encounter."
@@ -1717,7 +1742,9 @@ export function openSkillPicker(character) {
       aria: `${c.name} check, ${character.attributes[c.key]}` })) }];
   const groups = [...new Set(D.SKILLS.map(s => s.group))];
   for (const g of groups) {
-    const skills = D.SKILLS.filter(s => !s.multi && s.group === g)
+    // Sixth Sense is rolled by the GM, never invoked by a player (§3.6): it is not one of the
+    // player's own checks. Solo play has no GM, so there it is offered apart, as the GM's roll.
+    const skills = D.SKILLS.filter(s => !s.multi && s.group === g && !s.gmRolled)
       .filter(s => isTrained(character, s.key) || Settings.showUntrained())
       .sort((a, b) => Number(isTrained(character, b.key)) - Number(isTrained(character, a.key)));
     if (!skills.length) continue;
@@ -1728,11 +1755,18 @@ export function openSkillPicker(character) {
         aria: `${s.name}, Base Chance ${bc}${trained ? "" : ", untrained"}` };
     }) });
   }
+  if (Settings.solo()) {
+    const gmSkills = D.SKILLS.filter(s => s.gmRolled && isTrained(character, s.key));
+    if (gmSkills.length) sections.push({ title: "GM rolls", icon: "oracle", items: gmSkills.map(s => {
+      const bc = baseChanceFor(character, s.key);
+      return { key: "gm:" + s.key, label: s.name, value: bc, aria: `${s.name}, Base Chance ${bc}, rolled for the GM` };
+    }) });
+  }
   tileModal("Try something", sections).then(key => {
     if (!key) return;
     const [kind, id] = key.split(":");
     if (kind === "attr") openRoll({ character, attrKey: id });
-    else openRoll({ character, skillKey: id });
+    else openRoll({ character, skillKey: id, label: kind === "gm" ? `${R.skillName(id)} (GM's roll)` : undefined });
   });
 }
 

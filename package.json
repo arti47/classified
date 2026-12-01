@@ -6,9 +6,12 @@
   "type": "module",
   "scripts": {
     "test": "node tests/run.js",
-    "serve": "node tests/serve.js"
+    "serve": "node tests/serve.js",
+    "bots": "play-bots run",
+    "bots:quick": "play-bots run --quick"
   },
   "devDependencies": {
-    "playwright-core": "^1.47.0"
+    "playwright-core": "^1.47.0",
+    "play-bots": "github:arti47/play-bots#v1.2.0"
   }
 }

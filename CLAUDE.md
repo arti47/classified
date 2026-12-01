@@ -63,7 +63,7 @@ All of it is presentation: no rule, table, number or procedure changed (§10 rul
 
 | # | Decision | Consequence |
 |---|---|---|
-| U1 | **Three places**: Agent · Mission · Files, plus GM when it is on | The bottom bar is three tabs. Every other screen is a page in one of them, on that folder's strip: Agent = Dossier · Gear · Advance; Mission = Mission · Case board (the old Solo screen) · Combat; Files = Rules · Guide · Tutorial · Log · Settings + Glossary, with the Files hub as drawers |
+| U1 | **Three places**: Agent · Mission · Files, plus GM when it is on | The bottom bar is three tabs. Every other screen is a page in one of them, on that folder's strip: Agent = Dossier · Gear · Advance · Dossiers (the list, added by PB1); Mission = Mission · Case board (the old Solo screen) · Combat; Files = Rules · Guide · Tutorial · Log · Settings + Glossary, with the Files hub as drawers |
 | U2 | **Slim header**: the screen's name, the agent badge, ? and dice | The badge is the photograph or silhouette, a wound pip and Hero Points, and opens the dossier. The six-cell resource strip shows only on the Agent pages and in Combat. The theme button moved to Settings |
 | U3 | **Recruitment, not a menu**: a first launch is two full screens | Swipe the five published agents (or Build my own) → Alone or With a group → the mission. Home is that while there is no dossier, and the Mission once there is (`onboard.js`) |
 | U4 | **Words are opt-in** | `showHelp` now starts **off**. The header's **?** always opens the screen's how-to; the line under a heading and every "How it works" button carry `.explain` and show only with how-to on |
@@ -113,6 +113,19 @@ journal were not linked. Asked one question at a time; these are the user's answ
 | G6 | What makes it a game | **Result leads to the next step** | Under the newest beat, two or three moves that fit it (`NEXT_MOVES`) |
 | G7 | Where | **Solo only** | At a table the referee narrates; the table feed is unchanged |
 | G8 | Edit later | **Tap a card to write** | Any beat, on the Mission or the Case board journal, opens its box |
+
+### 1.5 Play-bot Decisions
+
+Recorded when play-bots (arti47/play-bots) was installed and ported, one question at a time.
+
+| # | Question | Answer | Consequence |
+|---|---|---|---|
+| B1 | Which ways of playing | **Solo + a table on one device** | Modes `solo`, `p2-gm`, `p3-gm`; no phone-each modes (the Firebase path has never run with keys) |
+| B2 | Table seats | **GM + 2 and GM + 3** | The GM bot runs the encounter; players pass the device through the Dossiers page |
+| B3 | What the referee checks | **Core + combat + Mythic** | 19 rules checked; the rest of the book is in the inventory as manual or a gap, with the reason |
+| B4 | Extras | **Story beats and the AI driver** | Solo bots write or skip beats by style and follow the next moves; `drive` hooks for the playtester agent |
+| B5 | App gaps the bots found | **Fix both** | The Agent strip gained **Dossiers**; the encounter's + Add gained **Party member** (PB1, PB2) |
+| B6 | Sixth Sense in the check picker | **Table: hidden; solo: the GM's roll** | PB3 |
 
 ---
 
@@ -947,6 +960,12 @@ layer carries the flag rather than the UI.
   and the gear catalogue opens on a tap, not on render, so a screen opens as a list of
   headings rather than a wall. The one exception is the gear catalogue under a live search,
   where matched groups open because that is a result rather than a default.
+- **Bot tags.** Every control a player uses and every number the play bots' referee reads
+  carries an invisible `data-bot="…"` attribute, with readings as `data-bot-*` (the roll
+  dialog's DF and Success Chance, a result's d100 and Quality, a Fate answer's odds, Chaos
+  Factor and target, the scene test, a wound applied). Named by meaning, never by looks, so a
+  restyle does not break the bots; they change nothing a player sees. Modal actions take a
+  `bot` key; untagged actions read as `dialog-action` with their label.
 - **A redraw keeps your place.** Start closed applies to arriving on a screen, not to a redraw
   of the one you are on: `preserveView()` in `core.js` reopens every accordion that was open,
   by its heading, and puts the scroll back. The router's `app:rerender` and the wizard's
@@ -973,6 +992,8 @@ layer carries the flag rather than the UI.
 | `fonts/` | The three bundled faces as latin woff2 (Special Elite, Apache 2.0; IBM Plex Sans and Mono, OFL 1.1) with their licences. In `APP_SHELL`, so the look holds offline |
 | `tests/` + `package.json` | Dev-only headless harness (`npm test`); `node_modules` gitignored; not in the SW app shell |
 | `README.md` | Setup, Firebase steps, the two printed-table corrections, licensing |
+| `bots/adapters/classified/` | **Play bots** (play-bots 1.2.0, `devDependencies`): `index.js` (modes, seats, the rules inventory, mutants, session scripts, AI-driver hooks), `flows.js` (taps and reads of the `data-bot` tags only), `referee.js` (the rules re-worked from the book and the printed Fate Chart fixture, never from `src/`). `bots/package.json` marks the folder CommonJS. Reports go to `bots/reports/` (gitignored). Dev-only, not in `APP_SHELL` |
+| `.claude/agents/solo-rpg-playtester.md`, `.claude/skills/play-bots/` | The AI playtester agent and the project skill play-bots installs |
 | `CLAUDE.md` | This file |
 
 No `data-<expansion>.js` — no expansions were supplied.
@@ -1349,7 +1370,7 @@ are flagged rather than presented as extracted (S1).
       - [x] Roll-log integration through `Store.addRoll()`.
       - [x] Regression checks: chart monotonicity, derived thresholds, event trigger,
             chaos clamping, list weighting, and every table exactly 100 entries.
-- [x] **Hardening.** Committed regression harness (1688 checks); accessibility pass;
+- [x] **Hardening.** Committed regression harness (1692 checks); accessibility pass;
       rules-accuracy audit with every finding closed (§11).
 
 ---
@@ -1365,7 +1386,8 @@ are flagged rather than presented as extracted (S1).
 4. **Verify in a real browser.** Headless, end to end, **zero console errors**. "It parses"
    is not verification.
 5. **Regression harness.** `npm test` must stay green. Every bug fix adds a check that would
-   have caught it.
+   have caught it. `npm run bots:quick` must stay green too, and `npx play-bots mutate` must
+   catch every mutant; a control the bots use keeps its `data-bot` tag through any redesign.
 6. **Cache discipline.** Any shipped-file change bumps `CACHE_VERSION`.
 7. **Root-cause fixes.** Debug to the actual cause; record cause and fix in the changelog.
 8. **Scope guard.** Core rules only. No setting or adventure content. Anything invented is
@@ -1525,6 +1547,19 @@ Two process guards came out of it and are asserted from now on: every shipped mo
 in the service worker's `APP_SHELL` and every `APP_SHELL` entry is a file that exists, so the
 §5 rule about updating the list is no longer a rule the build cannot check.
 
+### Play-bot audit
+
+Run by the play bots (arti47/play-bots) once they were ported: scripted players recruit, play
+solo scenes and GM'd tables through the real screens, and a referee re-works every result from
+the book. Each finding was an app fault, fixed with the user's agreement (B5, B6).
+
+| # | Finding | Fix | Regression check |
+|---|---|---|---|
+| PB1 | **Once an agent was open, nothing led back to the dossier list.** The redesign (U3) made Home the Mission once a dossier exists and left `#/create` with no link, so a second agent could not be recruited and a table on one device could not pass between seats | The list joins the Agent strip as **Dossiers**, and leads with your own agents (the open one marked) above the published ones and Build my own | The Agent strip reads Dossier · Gear · Advance · Dossiers on all four pages; the bots' table modes reach it by tap |
+| PB2 | **The encounter could not seat another player's agent.** Start an encounter adds the open dossier; + Add offered NPCs, OSIRIS, animals and a name, but no dossier | **Party member** on + Add lists the dossiers on this device not yet in the fight, with their Speed and wound | The GM bot seats every player in `p2-gm` and `p3-gm` |
+| PB3 | **A player could roll Sixth Sense from Try something.** The book: rolled by the GM only, never invoked by a player (§3.6) | At a table the player's picker leaves it out (the GM rolls it from the dossier's sheet, which marks it); in solo, with no GM, it is offered apart under **GM rolls** and labelled the GM's roll | A browser check on both pickers; the referee's `sixth-sense` rule and its mutant |
+| PB4 | The harness skipped every browser check on a container whose Chromium sits under `chrome-linux64/` | `tests/run.js` looks there too | 1692 checks run, browser included |
+
 **Verified against scans supplied after the first build:** the Physical Traits Table (nine bands, both columns), the Wound Rank Accumulation grid, the Characteristics and Skills cost tables, the Potential Abilities list, the Ch.6 experience modifiers and expenditures, and the Skill Rank cap note in both chapters. The Multiplication Table error survives into the official character-sheet PDF.
 
 **Verified against the printed images supplied after the first solo build:** all 81 Fate Chart
@@ -1655,3 +1690,4 @@ tables are this app's own work and are marked as such (S6).
 | 2026-10-10 | Third pass (U18–U25): Training as the one place to learn, the encounter as a felt table of tappable tokens, the journal as a shareable case-file image, red string from each mystery to its entry, the agent's silhouette and stamp colour chosen at recruitment (`SCHEMA_VERSION` 14), shake to roll, a night-ops theme, and the Chaos needle swinging on a change | The eight ideas offered at the end of the second pass; the user took all of them. Rules fidelity: no rules data, `rules.js` or fixture changed; the table's token actions are the card's own calls, the case file prints the journal's own words, and shake only presses the dialog's Roll | 1646 checks green, including the token sheet acting on the encounter, the case file PNG growing with the journal, one string for one tied mystery, the needle's from and to, shake with the setting on and not with it off, the look saved and applied, and the night-ops theme. axe-core clean in light, dark and night ops with all four stamp colours on the Mission, Agent, Gear, Combat, Case board, Settings, Files, the roll and the result bar `meta-viewport`; zero overflow at 320–1280px; zero console errors | `classified-v65` |
 | 2026-10-10 | A *Make 2 Adjustments* is two adjustments (SA14): a further 7–10 or a repeat while resolving them is re-rolled, not doubled | Reported with a screenshot of five adjustments, one twice. Root cause: the loop added two dice for every 7–10 it met, not only the first, and never checked for repeats. The rule now lives in `data-solo.js` as `resolveSceneAdjustment()`. Rules fidelity: the printed table is unchanged | 1652 checks green, including the reported run reading as two changes | `classified-v66` |
 | 2026-10-12 | Story beats (§1.4 G1–G8, §3.20.7, SA15, `SCHEMA_VERSION` 15): the newest solo result on the Mission asks *What happens?* with a starter line, saves the player's line on the journal row, shows it large with the result as a footnote, and then offers the moves that fit the result; any beat can be written later from the Mission or the Case board; Copy all and the case file print the player's words. New `src/beat.js` | Reported: the app did not run like a computer game and the game–journal link was weak. Asked one question at a time; the answers were a narrative RPG, *I am never asked to write*, after every result, words first, a starter line, result leads to the next step, solo only, tap to edit. Rules fidelity: no rule data, `rules.js`, `derived.js` or fixture changed; no next move re-rolls, re-asks the same Fate question, or spends Hero Points outside the result dialog. SA15 root causes above | 1688 checks green, including the writer, its starter, Write it, words-first card, the No moves, a move opening the Fate dial, a check keeping its Quality, Skip, tap-to-write later, and notes not being beats. axe-core clean on the writer, the moves and the dialog in light, dark and night ops at 320 and 390px bar `meta-viewport`; zero overflow; zero console errors | `classified-v67` |
+| 2026-12-01 | Installed and ported play-bots 1.2.0 (arti47/play-bots, §1.5 B1–B6): `bots/adapters/classified/` with modes `solo`, `p2-gm`, `p3-gm`, a 43-rule inventory (19 checked, 3 manual, 21 gaps with reasons), 12 mutants, story-beat play and AI-driver hooks; `data-bot` tags across the shared dialogs, the roller, the Mission, the Case board chain, the encounter and the recruitment. Fixed what the bots found (PB1–PB4): the Dossiers page on the Agent strip, **Party member** on the encounter's + Add, Sixth Sense out of a table player's picker and apart as the GM's roll in solo, and the harness's Chromium lookup | Asked to install the play bots and port them to this game; decisions taken one question at a time. Root causes: the U3 redesign removed the only route to `#/create` once a dossier existed; `openAddCombatant()` was written before tables shared a device; `openSkillPicker()` never read `gmRolled`; the harness listed `chrome-linux/` only. Package registries are blocked in this environment, so play-bots was installed from its v1.2.0 tag by hand and the lock entry written at that commit (its one dependency, playwright-core ^1.49, is the locked 1.62). Rules fidelity: no rule data, `rules.js`, `derived.js` or fixture changed; the referee is written from §3 and the printed Fate Chart fixture, never from `src/` | 1692 checks green, browser included. `npm run bots:quick`: 3/3 modes clean, 19 of 43 rules exercised, none checked-but-idle. `npx play-bots mutate`: 12/12 caught. axe and overflow unchanged by tags | `classified-v68` |

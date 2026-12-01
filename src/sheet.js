@@ -36,6 +36,7 @@ export function renderAgentBadge() {
   const wound = R.woundLevel(c.state.wound);
   const first = String(c.identity.name || "Agent").split(/\s+/)[0];
   host.setAttribute("aria-label", `${c.identity.name || "Agent"} — ${wound.name}, ${c.state.heroPoints ?? 0} Hero Points. Open the dossier`);
+  Object.assign(host.dataset, { bot: "agent", botId: c.id, botName: c.identity.name || "", botWound: wound.key, botHero: String(c.state.heroPoints ?? 0) });
   host.appendChild(portrait(c, "badge-pic"));
   host.appendChild(el("span", { class: "badge-name", text: first }));
   host.appendChild(el("span", { class: "badge-wound w-" + wound.key, title: wound.name, "aria-hidden": "true" }));

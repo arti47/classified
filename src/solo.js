@@ -1278,7 +1278,13 @@ export async function askFate(adv, oddsKey, question) {
 
   landFeedback(/exceptional/i.test(res.key || ""));
   const body = el("div", {});
-  body.appendChild(el("div", { class: "roll-result" },
+  // What the play bots' referee reads (bots/adapters/classified): the dice, the odds and the
+  // Chaos Factor the answer was read at, and the answer the app gave.
+  body.appendChild(el("div", { class: "roll-result", "data-bot": "fate-result", "data-bot-mechanic": res.mechanic,
+    "data-bot-odds": oddsKey, "data-bot-chaos": String(adv.chaos), "data-bot-answer": res.key,
+    "data-bot-roll": res.mechanic === "chart" ? String(res.roll) : "", "data-bot-target": res.target != null ? String(res.target) : "",
+    "data-bot-die1": res.die1 != null ? String(res.die1) : "", "data-bot-die2": res.die2 != null ? String(res.die2) : "",
+    "data-bot-total": res.total != null ? String(res.total) : "", "data-bot-event": res.event ? "1" : "0" },
     res.mechanic === "check" ? diceFaces([res.die1, res.die2]) : diceFaces(d100Faces(res.roll), { tens: true }),
     el("div", { class: "roll-d100", text: res.mechanic === "check" ? `${res.die1}+${res.die2}` : String(res.roll) }),
     el("div", { class: "roll-quality " + (res.yes ? "q1" : "q5"), text: res.answer }),
@@ -1455,7 +1461,7 @@ export async function startScene(adv, opts = {}) {
   // The guided player has already asked what you are about to do, so it hands the answer in
   // rather than making the same question appear twice in a row.
   if (expected === null) {
-    const input = el("input", { type: "text", class: "scene-expect", autofocus: true, placeholder: "The safe house, to warn the courier" });
+    const input = el("input", { type: "text", class: "scene-expect", autofocus: true, placeholder: "The safe house, to warn the courier", "data-bot": "scene-expect" });
     const body = el("div", {},
       settingEditor(setting),
       el("label", { class: "field" },
@@ -1491,7 +1497,8 @@ export async function startScene(adv, opts = {}) {
   logSolo(adv, `Scene ${adv.scene} test`, roll, res.name, `d10 against Chaos Factor ${res.chaos}`);
 
   const out = el("div", {});
-  out.appendChild(el("div", { class: "roll-result" },
+  out.appendChild(el("div", { class: "roll-result", "data-bot": "scene-test", "data-bot-roll": String(roll),
+    "data-bot-chaos": String(res.chaos), "data-bot-kind": res.key },
     diceFaces([roll]),
     el("div", { class: "roll-d100", text: String(roll) }),
     el("div", { class: "roll-quality " + (res.key === "expected" ? "q1" : res.key === "altered" ? "q3" : "q5"), text: res.name }),
@@ -1557,7 +1564,7 @@ export async function rollSceneAdjustment(adv, opts = {}) {
   }
   const resolved = res.resolved;
 
-  const body = el("div", {});
+  const body = el("div", { "data-bot": "scene-adjust", "data-bot-rolls": rolls.join(","), "data-bot-names": resolved.map(r => r.name).join("|") });
   for (const row of resolved) {
     body.appendChild(el("div", { class: "banner" },
       el("b", { text: row.name }),
@@ -2478,10 +2485,13 @@ export async function endScene(adv) {
     for (const o of opts) {
       wrap.appendChild(el("button", {
         class: "chip" + (inControl === o.key ? " on" : ""), type: "button",
+        "data-bot": "scene-control", "data-bot-control": o.key ? "yes" : "no",
         onclick: () => { inControl = o.key; drawOpts(); }
       }, o.label));
     }
     const next = nextChaos();
+    Object.assign(note.dataset, { bot: "chaos-step", botFrom: String(adv.chaos), botTo: String(next),
+      botControl: inControl ? "yes" : "no", botStale: staleBump ? "1" : "0" });
     note.textContent = `Chaos Factor ${adv.chaos} → ${next}` +
       (staleBump ? " (control, and a mystery getting away)" : "") +
       (next === adv.chaos ? " (already at the end of the range)" : "");
@@ -2490,7 +2500,7 @@ export async function endScene(adv) {
   preview.appendChild(wrap);
   preview.appendChild(note);
 
-  const summary = el("input", { type: "text", placeholder: "What happened?" });
+  const summary = el("input", { type: "text", placeholder: "What happened?", "data-bot": "scene-summary" });
   preview.appendChild(el("label", { class: "field", style: "margin-top:12px" },
     el("span", { text: "Scene summary (optional)" }), summary));
 

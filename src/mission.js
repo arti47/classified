@@ -70,7 +70,7 @@ function renderSoloMission(host, c) {
     host.appendChild(sceneCard(adv, { kicker: adv.name, big: "Mission closed", line: outcome }));
     host.appendChild(soloFeed(adv));
     host.appendChild(dock(
-      bigButton("New mission", "mission", () => newMission(c)),
+      bigButton("New mission", "mission", () => newMission(c), "closed"),
       el("button", { class: "btn ghost block", type: "button", onclick: () => navigate("advance") }, "Spend experience")));
     return;
   }
@@ -82,11 +82,11 @@ function renderSoloMission(host, c) {
 
   const phase = adv.scenePhase || "setup";
   if (phase === "briefing" || !adv.briefing) {
-    host.appendChild(dock(bigButton("Brief me", "files", () => briefMe(adv))));
+    host.appendChild(dock(bigButton("Brief me", "files", () => briefMe(adv), "briefing")));
   } else if (phase === "setup") {
-    host.appendChild(dock(bigButton(`Start scene ${adv.scene}`, "flag", () => withSolo(m => m.startScene(Store.activeAdventure())))));
+    host.appendChild(dock(bigButton(`Start scene ${adv.scene}`, "flag", () => withSolo(m => m.startScene(Store.activeAdventure())), "setup")));
   } else {
-    host.appendChild(dock(bigButton("What do you do?", "agent", () => soloVerbs(adv, c))));
+    host.appendChild(dock(bigButton("What do you do?", "agent", () => soloVerbs(adv, c), "play")));
   }
 }
 
@@ -127,7 +127,8 @@ function sceneCard(adv, over = {}) {
   const phase = adv.scenePhase || "setup";
   const big = over.big || (st && st.city ? st.city : adv.city || (phase === "briefing" ? "Briefing" : "Between scenes"));
   const line = over.line || (st ? [st.place, st.time].filter(Boolean).join(" · ") : "");
-  return el("div", { class: "scene-card" },
+  return el("div", { class: "scene-card", "data-bot": "scene-card", "data-bot-phase": phase, "data-bot-scene": String(adv.scene),
+    "data-bot-chaos": String(adv.chaos), "data-bot-city": (st && st.city) || adv.city || "", "data-bot-mission": adv.name || "" },
     el("div", { class: "sc-main" },
       el("span", { class: "sc-kicker", text: over.kicker || adv.name || "Untitled" }),
       el("span", { class: "sc-city", text: big }),
@@ -210,7 +211,7 @@ async function briefMe(adv) {
       brief.hidden && brief.hidden.subject
         ? el("div", { class: "banner warn", style: "margin-top:10px" }, el("b", { text: "Something here is not what it seems." }))
         : null),
-    actions: [{ label: "Start scene 1", kind: "primary",
+    actions: [{ label: "Start scene 1", kind: "primary", bot: "brief-start",
       onClick: () => withSolo(m => m.startScene(Store.activeAdventure())) }]
   });
 }
@@ -223,7 +224,7 @@ function verbSheet(title, verbs) {
   for (const v of verbs) {
     if (!v) continue;
     grid.appendChild(el("button", {
-      class: "verb" + (v.kind ? " is-" + v.kind : ""), type: "button",
+      class: "verb" + (v.kind ? " is-" + v.kind : ""), type: "button", "data-bot": "verb", "data-bot-verb": v.key || v.label,
       onclick: () => { api.close(); setTimeout(v.go, 30); }
     }, el("span", { class: "verb-ico" }, icon(v.icon)), el("span", { class: "verb-label", text: v.label })));
   }
@@ -232,14 +233,14 @@ function verbSheet(title, verbs) {
 
 function soloVerbs(adv, c) {
   verbSheet("What do you do?", [
-    { label: "Try something", icon: "dice", go: () => withRoller(m => m.openSkillPicker(c)) },
-    { label: "Fight", icon: "skillcombat", go: () => withRoller(m => m.openWeaponPicker(c)) },
-    { label: "Ask the oracle", icon: "oracle", go: () => fateDial(Store.activeAdventure()) },
-    { label: "Something happens", icon: "event", go: () => withSolo(m => m.rollRandomEvent(Store.activeAdventure())) },
-    { label: "Inspire me", icon: "words", go: () => wordsPicker() },
-    { label: "Other moves", icon: "talk", go: () => withRoller(m => m.openQuickRoll(c)) },
-    { label: "I'm hurt", icon: "hurt", go: () => withRoller(m => m.openTakeDamage(c)) },
-    { label: "End the scene", icon: "flag", kind: "end", go: () => withSolo(m => m.endScene(Store.activeAdventure())) }
+    { key: "try", label: "Try something", icon: "dice", go: () => withRoller(m => m.openSkillPicker(c)) },
+    { key: "fight", label: "Fight", icon: "skillcombat", go: () => withRoller(m => m.openWeaponPicker(c)) },
+    { key: "ask", label: "Ask the oracle", icon: "oracle", go: () => fateDial(Store.activeAdventure()) },
+    { key: "event", label: "Something happens", icon: "event", go: () => withSolo(m => m.rollRandomEvent(Store.activeAdventure())) },
+    { key: "inspire", label: "Inspire me", icon: "words", go: () => wordsPicker() },
+    { key: "moves", label: "Other moves", icon: "talk", go: () => withRoller(m => m.openQuickRoll(c)) },
+    { key: "hurt", label: "I'm hurt", icon: "hurt", go: () => withRoller(m => m.openTakeDamage(c)) },
+    { key: "end", label: "End the scene", icon: "flag", kind: "end", go: () => withSolo(m => m.endScene(Store.activeAdventure())) }
   ]);
 }
 
@@ -251,14 +252,15 @@ export function fateDial(adv) {
   if (!adv) return;
   const order = [...S.FATE_ODDS].reverse();              // Impossible … Certain, left to right
   let idx = order.findIndex(o => o.key === S.FATE_DEFAULT_ODDS);
-  const q = el("input", { type: "text", class: "fd-q", placeholder: "Is the guard asleep?" });
+  const q = el("input", { type: "text", class: "fd-q", placeholder: "Is the guard asleep?", "data-bot": "fate-question" });
   const name = el("div", { class: "fd-odds" });
   const bar = el("div", { class: "fd-bar" }, el("span", { class: "fd-fill" }));
   const pct = el("div", { class: "fd-pct" });
   const range = el("input", { type: "range", min: "0", max: String(order.length - 1), step: "1",
-    value: String(idx), class: "fd-range", "aria-label": "How likely is it?" });
+    value: String(idx), class: "fd-range", "aria-label": "How likely is it?", "data-bot": "fate-odds" });
   const draw = () => {
     const o = order[idx];
+    Object.assign(range.dataset, { botOdds: o.key });
     name.textContent = S.oddsLabel(o.key, adv.fateMode);
     if (adv.fateMode === "check") {
       bar.hidden = true; pct.textContent = "";
@@ -279,7 +281,7 @@ export function fateDial(adv) {
       name, range,
       el("div", { class: "fd-ends" }, el("span", { text: "No way" }), el("span", { text: "Sure thing" })),
       bar, pct),
-    actions: [{ label: "Ask", kind: "primary",
+    actions: [{ label: "Ask", kind: "primary", bot: "fate-ask",
       onClick: () => withSolo(m => m.askFate(Store.activeAdventure(), order[idx].key, q.value)) }]
   });
 }
@@ -339,7 +341,7 @@ function nextMoveRow(j) {
   return el("div", { class: "next-moves", role: "group", "aria-label": "What next?" },
     el("span", { class: "nm-k", text: "Next" }),
     ...moves.filter(mv => go[mv.verb]).map(mv => el("button", { class: "nm-btn", type: "button",
-      dataset: { verb: mv.verb }, onclick: go[mv.verb] }, mv.label)));
+      dataset: { verb: mv.verb }, "data-bot": "next-move", "data-bot-verb": mv.verb, onclick: go[mv.verb] }, mv.label)));
 }
 
 /* A Fate answer lands as a stamp: the engine writes it as the end of the line. */
@@ -369,8 +371,9 @@ function feedCard(ico, text, detail, ts, kind, stamp, opts = {}) {
     stamp && !opts.story ? el("span", { class: "fc-stamp " + (yes ? "is-yes" : "is-no"), text: stamp }) : null];
   return opts.onWrite
     ? el("button", { class: "feed-card is-beat k-" + (kind || "note") + (opts.story ? " has-story" : ""), type: "button",
+        "data-bot": "feed-card", "data-bot-kind": kind || "note", "data-bot-beat": "1", "data-bot-story": opts.story || "", "data-bot-line": text,
         "aria-label": (opts.story ? "Edit what happened: " : "Write what happened: ") + line, onclick: opts.onWrite }, ...kids)
-    : el("div", { class: "feed-card k-" + (kind || "note") }, ...kids);
+    : el("div", { class: "feed-card k-" + (kind || "note"), "data-bot": "feed-card", "data-bot-kind": kind || "note", "data-bot-beat": "0", "data-bot-line": text }, ...kids);
 }
 
 /* ---------------------------------------------------------------- table */
@@ -386,18 +389,18 @@ function renderTableMission(host, c) {
         : "Your referee runs the world" }))));
   host.appendChild(tableFeed(c));
   host.appendChild(dock(
-    bigButton("What do you do?", "agent", () => tableVerbs(c)),
+    bigButton("What do you do?", "agent", () => tableVerbs(c), "table"),
     el("button", { class: "link-btn solo-offer", type: "button", onclick: () => offerSolo() }, "Playing alone? Let the app run the world →")));
 }
 
 function tableVerbs(c) {
   verbSheet("What do you do?", [
-    { label: "Try something", icon: "dice", go: () => withRoller(m => m.openSkillPicker(c)) },
-    { label: "Fight", icon: "skillcombat", go: () => withRoller(m => m.openWeaponPicker(c)) },
-    { label: "Other moves", icon: "talk", go: () => withRoller(m => m.openQuickRoll(c)) },
-    { label: "I'm hurt", icon: "hurt", go: () => withRoller(m => m.openTakeDamage(c)) },
-    { label: "Encounter", icon: "combat", go: () => navigate("combat") },
-    { label: "Wrap up", icon: "flag", kind: "end", go: () => wrapUp() }
+    { key: "try", label: "Try something", icon: "dice", go: () => withRoller(m => m.openSkillPicker(c)) },
+    { key: "fight", label: "Fight", icon: "skillcombat", go: () => withRoller(m => m.openWeaponPicker(c)) },
+    { key: "moves", label: "Other moves", icon: "talk", go: () => withRoller(m => m.openQuickRoll(c)) },
+    { key: "hurt", label: "I'm hurt", icon: "hurt", go: () => withRoller(m => m.openTakeDamage(c)) },
+    { key: "encounter", label: "Encounter", icon: "combat", go: () => navigate("combat") },
+    { key: "wrap", label: "Wrap up", icon: "flag", kind: "end", go: () => wrapUp() }
   ]);
 }
 
@@ -425,8 +428,9 @@ function tableFeed(c) {
 
 /* ---------------------------------------------------------------- pieces */
 
-function bigButton(label, ico, go) {
-  return el("button", { class: "big-go", type: "button", onclick: go }, icon(ico), el("span", { text: label }));
+function bigButton(label, ico, go, phase = "") {
+  return el("button", { class: "big-go", type: "button", onclick: go, "data-bot": "mission-go", "data-bot-phase": phase },
+    icon(ico), el("span", { text: label }));
 }
 
 function dock(...children) {

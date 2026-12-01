@@ -43,15 +43,17 @@ function findChromium() {
   if (!existsSync(root)) return null;
   const dirs = readdirSync(root).filter(d => d.startsWith("chromium-"));
   for (const d of dirs) {
-    for (const rel of ["chrome-linux/chrome", "chrome-linux/headless_shell", "chrome-mac/Chromium.app/Contents/MacOS/Chromium"]) {
+    for (const rel of ["chrome-linux/chrome", "chrome-linux64/chrome", "chrome-linux/headless_shell", "chrome-mac/Chromium.app/Contents/MacOS/Chromium"]) {
       const p = join(root, d, rel);
       if (existsSync(p)) return p;
     }
   }
   const headless = readdirSync(root).filter(d => d.startsWith("chromium_headless_shell-"));
   for (const d of headless) {
-    const p = join(root, d, "chrome-linux/headless_shell");
-    if (existsSync(p)) return p;
+    for (const rel of ["chrome-linux/headless_shell", "chrome-linux64/headless_shell"]) {
+      const p = join(root, d, rel);
+      if (existsSync(p)) return p;
+    }
   }
   return null;
 }

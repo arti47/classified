@@ -52,7 +52,8 @@ function renderAgents(host) {
       el("div", { class: "ob-prof", text: profName(p.profession) }),
       el("div", { class: "ob-skills" }, best.map(s =>
         el("span", { class: "ob-skill" }, el("b", { text: String(s.base) }), el("span", { text: s.name })))),
-      el("button", { class: "btn primary block", type: "button", onclick: () => recruit(p, host) },
+      el("button", { class: "btn primary block", type: "button", onclick: () => recruit(p, host),
+        "data-bot": "recruit", "data-bot-name": p.name, "data-bot-rank": p.rank },
         `Recruit ${p.name.split(" ")[0]}`)));
   }
   rail.appendChild(el("div", { class: "ob-card is-own", role: "listitem" },
@@ -85,7 +86,7 @@ function renderLook(host) {
   host.appendChild(dots(2));
   host.appendChild(el("h1", { class: "ob-title", text: "Make it yours" }));
   host.appendChild(lookPicker());
-  host.appendChild(el("button", { class: "btn primary block", type: "button",
+  host.appendChild(el("button", { class: "btn primary block", type: "button", "data-bot": "look-next",
     onclick: () => { step = "mode"; clear(host); renderMode(host); window.scrollTo(0, 0); } }, "Next"));
 }
 
@@ -95,13 +96,13 @@ function renderMode(host) {
   host.appendChild(dots(3));
   host.appendChild(el("h1", { class: "ob-title", text: "How will you play?" }));
   const grid = el("div", { class: "ob-modes" });
-  grid.appendChild(modeTile("oracle", "Alone", "The app runs the world", () => begin(true)));
-  grid.appendChild(modeTile("talk", "With a group", "A referee runs the world", () => begin(false)));
+  grid.appendChild(modeTile("oracle", "Alone", "The app runs the world", () => begin(true), "solo"));
+  grid.appendChild(modeTile("talk", "With a group", "A referee runs the world", () => begin(false), "table"));
   host.appendChild(grid);
 }
 
-function modeTile(ico, name, sub, onClick) {
-  return el("button", { class: "ob-mode", type: "button", onclick: onClick },
+function modeTile(ico, name, sub, onClick, key) {
+  return el("button", { class: "ob-mode", type: "button", onclick: onClick, "data-bot": "play-mode", "data-bot-mode": key },
     el("span", { class: "ob-mode-ico" }, artOrIcon(ico)),
     el("span", { class: "ob-mode-name", text: name }),
     el("span", { class: "ob-mode-sub", text: sub }));

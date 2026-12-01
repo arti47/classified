@@ -97,9 +97,9 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
           };
         });
       }
-      t.ok(["sheet", "gear", "advance"].every(r => folders[r].shown && folders[r].current === r &&
-        folders[r].tabs.join() === "sheet,gear,advance" && folders[r].lit === "sheet"),
-        "the Agent's dossier, gear and advancement share one strip under the Agent tab");
+      t.ok(["sheet", "gear", "advance", "create"].every(r => folders[r].shown && folders[r].current === r &&
+        folders[r].tabs.join() === "sheet,gear,advance,create" && folders[r].lit === "sheet"),
+        "the Agent's dossier, gear, advancement and the dossier list share one strip under the Agent tab");
       t.ok(["mission", "solo", "combat"].every(r => folders[r].shown && folders[r].current === r &&
         folders[r].tabs.join() === "mission,solo,combat" && folders[r].lit === "mission"),
         "the Mission's feed, case board and combat share one strip under the Mission tab");
@@ -107,7 +107,7 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
         folders[r].tabs.join() === "rules,play,log,settings" && folders[r].glossary && folders[r].lit === "files"),
         "the Files pages share a strip that also opens the Glossary, under the Files tab");
       t.ok(!folders.files.shown && folders.files.lit === "files", "the Files hub is its own navigation and carries no strip");
-      t.ok(!folders.create.shown, "screens outside a folder carry no strip");
+      t.ok(!folders.tutorial.shown, "screens outside a strip carry none");
       const navTabs = await page.evaluate(() => [...document.querySelectorAll(".nav-btn")].map(b => b.dataset.route).join());
       t.eq(navTabs, "sheet,mission,files,gm", "the bottom bar is the three places, and GM when it is on");
       await page.waitForTimeout(50);
@@ -3600,6 +3600,31 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       t.eq(beats.later, "Gravel underfoot gives me away.", "and the later line is saved");
       t.ok(!beats.noteWriter, "bookkeeping notes are not beats");
       t.ok(beats.png, "the case file still draws with written beats");
+
+      // Sixth Sense is the GM's roll (§3.6): never a table player's own check; in solo, apart.
+      const sixth = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const ui = await import("./src/ui.js");
+        const Store = await import("./src/store.js");
+        const settings = await import("./src/settings.js");
+        const R = await import("./src/roller.js");
+        ui.closeAllModals(); await wait(60);
+        Store.updateActive(c => { c.skills.sixthsense = 2; });
+        const was = settings.Settings.solo();
+        const look = async solo => {
+          settings.set("solo", solo);
+          R.openSkillPicker(Store.activeCharacter()); await wait(200);
+          const keys = [...document.querySelectorAll('.modal [data-bot="tile"]')].map(b => b.dataset.botKey);
+          ui.closeAllModals(); await wait(60);
+          return keys;
+        };
+        const out = { table: await look(false), solo: await look(true) };
+        settings.set("solo", was);
+        return out;
+      });
+      t.ok(!sixth.table.some(k => /sixthsense/.test(k)), "at a table the player's check picker does not offer Sixth Sense");
+      t.ok(sixth.solo.includes("gm:sixthsense") && !sixth.solo.includes("skill:sixthsense"),
+        "in solo it is offered apart, as the GM's roll");
 
       t.eq(errors.length, 0, "zero JavaScript errors during the whole run" +
         (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));

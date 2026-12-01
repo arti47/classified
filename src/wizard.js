@@ -647,6 +647,7 @@ function renderPregens(host) {
   for (const p of PREGENS) {
     rail.appendChild(el("button", {
       class: "ob-card is-mini", type: "button", role: "listitem", "aria-label": `${p.name}, ${R.RANK_BY_KEY[p.rank].name}`,
+      "data-bot": "pregen", "data-bot-name": p.name,
       onclick: async () => {
         const c = instantiatePregen(p);
         const saved = Store.saveCharacter(c);
@@ -675,39 +676,21 @@ export function renderCreate(host) {
 
   appendHelp(host, "create");
 
-  renderPregens(host);
-
-  // Build your own: the three ranks as tiles, the budget large (U16).
-  host.appendChild(el("div", { class: "section" },
-    el("div", { class: "section-title", text: "Build your own" }),
-    el("p", { class: "small muted explain", style: "margin-top:8px", text:
-      "Point-buy creation. Pick a rank to set your budget; you can change it later in the wizard." })));
-  const ranks = el("div", { class: "rank-tiles" });
-  D.RANKS.forEach((r, i) => {
-    ranks.appendChild(el("button", {
-      class: "rank-tile", type: "button", "aria-label": `${r.name}: ${r.creationPoints} Creation Points, ${r.heroPoints} Hero Points`,
-      onclick: () => { startWizard(r.key); renderWizard(host); }
-    },
-      el("span", { class: "rt-stars", "aria-hidden": "true", text: "★".repeat(i + 1) }),
-      el("span", { class: "rt-name", text: r.name }),
-      el("span", { class: "rt-cp", text: String(r.creationPoints) }),
-      el("span", { class: "rt-k", text: `CP · ${r.heroPoints} HP` })));
-  });
-  host.appendChild(ranks);
-
+  // Your own agents first: this page is how a second agent is recruited and how the device
+  // passes between seats at a table, so the ones you have lead.
   const existing = Store.allCharacters();
   if (existing.length) {
-    host.appendChild(el("div", { class: "section", style: "margin-top:20px" },
+    host.appendChild(el("div", { class: "section" },
       el("div", { class: "section-title", text: "Your dossiers" })));
     const card = el("div", { class: "card flush" });
     for (const c of existing) {
       card.appendChild(el("div", { class: "card-row" },
         el("button", {
           class: "grow", style: "background:none;border:none;text-align:left;cursor:pointer;color:inherit;padding:0",
-          type: "button",
+          type: "button", "data-bot": "dossier-open", "data-bot-id": c.id, "data-bot-name": c.identity.name || "",
           onclick: () => { Store.setActive(c.id); renderResourceHeader(); navigate("sheet"); }
         },
-          el("div", { text: c.identity.name || "Unnamed" }),
+          el("div", { text: (c.identity.name || "Unnamed") + (c.id === Store.activeId() ? " — open" : "") }),
           el("div", { class: "small muted", text:
             `${R.RANK_BY_KEY[c.identity.rank]?.name || ""} · Reputation ${c.reputation} · ${Object.keys(c.skills).length} skills` })),
         // A copy before a risky mission: the store has always offered it, and nothing called it.
@@ -733,4 +716,26 @@ export function renderCreate(host) {
     }
     host.appendChild(card);
   }
+
+  renderPregens(host);
+
+  // Build your own: the three ranks as tiles, the budget large (U16).
+  host.appendChild(el("div", { class: "section" },
+    el("div", { class: "section-title", text: "Build your own" }),
+    el("p", { class: "small muted explain", style: "margin-top:8px", text:
+      "Point-buy creation. Pick a rank to set your budget; you can change it later in the wizard." })));
+  const ranks = el("div", { class: "rank-tiles" });
+  D.RANKS.forEach((r, i) => {
+    ranks.appendChild(el("button", {
+      class: "rank-tile", type: "button", "aria-label": `${r.name}: ${r.creationPoints} Creation Points, ${r.heroPoints} Hero Points`,
+      onclick: () => { startWizard(r.key); renderWizard(host); }
+    },
+      el("span", { class: "rt-stars", "aria-hidden": "true", text: "★".repeat(i + 1) }),
+      el("span", { class: "rt-name", text: r.name }),
+      el("span", { class: "rt-cp", text: String(r.creationPoints) }),
+      el("span", { class: "rt-k", text: `CP · ${r.heroPoints} HP` })));
+  });
+  host.appendChild(ranks);
+
+
 }
