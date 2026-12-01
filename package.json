@@ -8,7 +8,8 @@
     "test": "node tests/run.js",
     "serve": "node tests/serve.js",
     "bots": "play-bots run",
-    "bots:quick": "play-bots run --quick"
+    "bots:quick": "play-bots run --quick",
+    "bots:tour": "play-bots run --modes tour --sessions 1 && node bots/tour-page.cjs"
   },
   "devDependencies": {
     "playwright-core": "^1.47.0",

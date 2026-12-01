@@ -133,12 +133,23 @@ export function areaWound(damageRank, feet) {
   return "none";
 }
 
-/** Healing: reduce a wound by n ranks. */
+/** Reduce a wound by n ranks at the moment of a hit (armour, Hero Points, vehicle occupancy) —
+ *  the full ladder, Stun included. Healing after the fact uses `recoverWound()`. */
 export function healWound(key, ranks = 1) {
   const order = ["none", "stun", "light", "medium", "heavy", "incap", "killed"];
   const i = order.indexOf(key);
   if (i <= 0) return "none";
   if (key === "killed") return "killed";
+  return order[Math.max(0, i - ranks)];
+}
+
+/** Healing over time (First Aid, natural, hospital): a recovered wound is a lesser wound or none.
+ *  Stun is a blow's momentary effect, not a recovery state, so the ladder skips it (PB5). */
+export function recoverWound(key, ranks = 1) {
+  const order = ["none", "light", "medium", "heavy", "incap", "killed"];
+  if (key === "killed") return "killed";
+  const i = order.indexOf(key);
+  if (i <= 0) return "none";
   return order[Math.max(0, i - ranks)];
 }
 

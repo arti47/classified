@@ -6,7 +6,8 @@
    Porting guide: node_modules/play-bots/README.md. Project rules: CLAUDE.md. */
 const F = require("./flows");
 
-const MODES = ["solo", "p2-gm", "p3-gm"];
+const MODES = ["solo", "p2-gm", "p3-gm", "tour"];
+const QUICK = ["solo", "p2-gm", "p3-gm"];   // the tour is long: run it on its own (npm run bots:tour)
 
 module.exports = {
   name: "Classified Player",
@@ -15,11 +16,11 @@ module.exports = {
   viewport: { width: 390, height: 844 },
   blockRoutes: ["**/firebasejs/**", "**/gstatic.com/**"],
   modes: MODES,
-  quickModes: MODES,
+  quickModes: QUICK,
   quick: { sessions: 1, scenes: 4, beats: 6 },
   full: { sessions: 2, scenes: 3, beats: 8 },
-  modeLabel: (m) => ({ solo: "Solo (1 player, Mythic oracle)", "p2-gm": "Table: GM + 2 players, one device", "p3-gm": "Table: GM + 3 players, one device" }[m] || m),
-  seats: (m) => m === "solo"
+  modeLabel: (m) => ({ solo: "Solo (1 player, Mythic oracle)", "p2-gm": "Table: GM + 2 players, one device", "p3-gm": "Table: GM + 3 players, one device", tour: "The tour: every function and rule, one steered solo campaign" }[m] || m),
+  seats: (m) => m === "solo" || m === "tour"
     ? [{ role: "player", seat: 1 }]
     : [{ role: "gm", seat: 0 }, ...Array.from({ length: m === "p3-gm" ? 3 : 2 }, (_, i) => ({ role: "player", seat: i + 1 }))],
   network: () => null,
@@ -42,7 +43,7 @@ module.exports = {
     { id: "df-standing", rule: "Standing wound penalties (Light −1, Medium −2, Heavy/Incapacitated −3) and untrained −3 apply to every roll", cite: "Core Ch.3, Ch.7 (§3.6, §3.9)", status: "checked" },
     { id: "hero-shift", rule: "One Hero Point shifts a Success Quality one step", cite: "Core Ch.2, Hero Points (§3.3)", status: "checked" },
     { id: "hero-earn", rule: "Adventurous style: 1 Hero Point on a Superb, except Fire Combat and Hand-to-Hand, and never for a Superb bought with Hero Points", cite: "Core Ch.2 (§3.3, A3, A4)", status: "checked" },
-    { id: "hero-start", rule: "Starting Hero Points: Rookie 3, Agent 6, Special Agent 9", cite: "Core Ch.2 (§3.3)", status: "gap", why: "The bots recruit published agents whose sheets set their own points; no wizard run yet" },
+    { id: "hero-start", rule: "Starting Hero Points: Rookie 3, Agent 6, Special Agent 9", cite: "Core Ch.2 (§3.3)", status: "checked" },
     { id: "hero-spends", rule: "Other Hero Point spends: wound ranks, keypad, poison, detonation cord, garrote, grenade", cite: "Core Ch.2 (§3.3)", status: "gap", why: "No flow spends Hero Points outside a check" },
     { id: "sixth-sense", rule: "Sixth Sense is rolled by the GM only — a player can never invoke it", cite: "Core Ch.3 (§3.6)", status: "checked" },
     // Combat and damage (Ch.7)
@@ -62,18 +63,18 @@ module.exports = {
     { id: "opposed-procedures", rule: "Seduction, Disguise, Stealth, Tailing, Fast Turn and 180 Turn: the actor's Quality becomes the opponent's DF", cite: "Core Ch.4–9 (§3.2)", status: "gap", why: "Out of scope for this port (decided with the user)" },
     { id: "cross-reference", rule: "Persuade, Interrogation/Torture, Reputation and Gambling tables", cite: "Core Ch.9 (§3.2)", status: "gap", why: "Out of scope for this port" },
     { id: "chases", rule: "Chase manoeuvres, bids, Control DFs and the Accident Table", cite: "Core Ch.8 (§3.13)", status: "gap", why: "Out of scope for this port" },
-    { id: "healing", rule: "First Aid once per wound within an hour; hospital at most two ranks", cite: "Core Ch.7 (§3.11)", status: "gap", why: "Out of scope for this port" },
-    { id: "advancement", rule: "Experience per mission and the costs; one raise per mission", cite: "Core Ch.6 (§3.15)", status: "gap", why: "Out of scope for this port" },
+    { id: "healing", rule: "First Aid once per wound within an hour; hospital at most two ranks", cite: "Core Ch.7 (§3.11)", status: "checked" },
+    { id: "advancement", rule: "Experience per mission and the costs; one raise per mission", cite: "Core Ch.6 (§3.15)", status: "checked" },
     { id: "lifecycle", rule: "End Session and End Mission bundles", cite: "Core Ch.6 (§3.12)", status: "gap", why: "Out of scope for this port" },
     { id: "encumbrance", rule: "Carrying Capacity by Strength for Willpower minutes", cite: "Core Ch.2 (§3.16)", status: "gap", why: "Out of scope for this port" },
-    { id: "derived-stats", rule: "Speed, Carrying, Running, Stamina, Hand-to-Hand Damage Rank from the derived tables", cite: "Core Ch.2 (§3.5)", status: "gap", why: "Not read off the sheet yet" },
-    { id: "creation", rule: "Point-buy creation: costs, skill caps, Fields of Experience slots, Weaknesses", cite: "Core Ch.2–3 (§3.4–3.7)", status: "gap", why: "The bots recruit published agents; the wizard is covered by npm test" },
+    { id: "derived-stats", rule: "Speed, Carrying, Running, Stamina, Hand-to-Hand Damage Rank from the derived tables", cite: "Core Ch.2 (§3.5)", status: "checked" },
+    { id: "creation", rule: "Point-buy creation: costs, skill caps, Fields of Experience slots, Weaknesses", cite: "Core Ch.2–3 (§3.4–3.7)", status: "checked" },
     { id: "npc-generation", rule: "NPCs from the stereotype × rank tables", cite: "Core Ch.10 (§3.18)", status: "manual", why: "Random tables; the referee cannot see the dice behind a generated NPC" },
     // Mythic (the printed GME pages)
     { id: "fate-target", rule: "Fate Chart: the target for the odds at the Chaos Factor", cite: "Mythic GME, printed Fate Chart (T62)", status: "checked" },
     { id: "fate-answer", rule: "Fate Chart: Yes on the target or under; Exceptional Yes and Exceptional No bands", cite: "Mythic GME, printed Fate Chart (T62, S2)", status: "checked" },
     { id: "fate-event", rule: "A doubles roll whose digit is at or under the Chaos Factor fires a Random Event as well", cite: "Mythic GME (S3)", status: "checked" },
-    { id: "fate-check", rule: "Fate Check: 2d10 + odds and Chaos modifiers, 11+ Yes, 18+ / 4− Exceptional", cite: "Mythic GME, printed Fate Check page (T64)", status: "gap", why: "The bots play the default Fate Chart" },
+    { id: "fate-check", rule: "Fate Check: 2d10 + odds and Chaos modifiers, 11+ Yes, 18+ / 4− Exceptional", cite: "Mythic GME, printed Fate Check page (T64)", status: "checked" },
     { id: "scene-test", rule: "Scene test: d10 over the Chaos Factor is expected; at or under, odd alters and even interrupts", cite: "Mythic GME (T66)", status: "checked" },
     { id: "scene-adjust", rule: "Scene Adjustment table; 7–10 makes two different adjustments", cite: "Mythic GME, printed table (T67, SA14)", status: "checked" },
     { id: "chaos-step", rule: "Chaos Factor −1 in control, +1 not; 1–9 clamped", cite: "Mythic GME (T65, S4)", status: "checked" },
@@ -103,6 +104,7 @@ module.exports = {
   styleHints: { fighter: { prefers: "attack" }, caster: { prefers: "oracle" }, cautious: { prefers: "checks" }, chaos: {} },
 
   async setup(ctx) {
+    if (ctx.mode === "tour") return;          // the tour recruits and builds its own agents
     const players = ctx.bots.filter((b) => b.role === "player");
     const solo = ctx.mode === "solo";
     await ctx.act(players[0], "recruits an agent", (c) => F.recruit(c, players[0], solo ? "solo" : "table"));
@@ -119,8 +121,9 @@ module.exports = {
     }
   },
 
-  async playSession(ctx) {
+  async playSession(ctx, si) {
     const o = ctx.opts;
+    if (ctx.mode === "tour") { if (si === 0) await require("./tour").play(ctx); return; }
     if (ctx.mode === "solo") {
       const p = ctx.bots[0];
       for (let s = 0; s < o.scenes; s++) {

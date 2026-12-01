@@ -2333,7 +2333,7 @@ function appendMeaning(host, adv) {
     const bodyEl = el("div", { class: "acc-body", style: "padding:0" });
     for (const m of list) {
       bodyEl.appendChild(el("button", {
-        class: "skill-row", type: "button",
+        class: "skill-row", type: "button", "data-bot": "meaning-table", "data-bot-key": m.key,
         onclick: () => rollMeaning(adv, m.key)
       }, el("span", { class: "n", text: m.name })));
     }

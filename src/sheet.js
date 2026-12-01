@@ -337,7 +337,7 @@ async function applyHealing(c, h) {
       onDone: r => {
         Store.updateActive(x => { x.state.firstAidUsed = true; });
         if (r.quality < D.QUALITY.FAILURE) {
-          const after = R.healWound(c.state.wound, 1);
+          const after = R.recoverWound(c.state.wound, 1);
           Store.updateActive(x => { x.state.wound = after; });
           showToast(`Healed to ${R.woundLevel(after).name}`, "ok");
         } else {
@@ -349,7 +349,7 @@ async function applyHealing(c, h) {
     return;
   }
 
-  const after = R.healWound(c.state.wound, h.ranks);
+  const after = R.recoverWound(c.state.wound, h.ranks);
   Store.updateActive(x => { x.state.wound = after; if (h.key !== "natural") x.state.firstAidUsed = false; });
   showToast(`${h.name}: now ${R.woundLevel(after).name}`, "ok");
   renderResourceHeader();

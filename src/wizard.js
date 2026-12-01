@@ -56,7 +56,10 @@ export function renderWizard(host) {
 
   // Budget
   const spend = creationSpend(draft);
-  const budget = el("div", { class: "budget" + (spend.remaining < 0 ? " over" : "") },
+  const budget = el("div", { class: "budget" + (spend.remaining < 0 ? " over" : ""), "data-bot": "wiz-budget",
+      "data-bot-remaining": String(spend.remaining), "data-bot-budget": String(spend.budget), "data-bot-physical": String(spend.physical),
+      "data-bot-attributes": String(spend.attributes), "data-bot-skills": String(spend.skills), "data-bot-weakness": String(spend.weaknessBonus || 0),
+      "data-bot-profession": String(spend.professionBonus || 0) },
     el("div", {},
       el("div", { class: "field-label", style: "margin-bottom:2px", text: "Creation Points left" }),
       el("div", { class: "b-val", text: String(spend.remaining) })),
@@ -256,10 +259,10 @@ const STEP_RENDERERS = {
             el("div", { style: "font-weight:600", text: `${ch.name} (${ch.abbr})` }),
             el("div", { class: "small muted", text: ch.desc })),
           el("div", { class: "stepper" },
-            el("button", { type: "button", disabled: v <= D.CHARACTERISTIC_BASE,
+            el("button", { type: "button", disabled: v <= D.CHARACTERISTIC_BASE, "data-bot": "wiz-down", "data-bot-key": ch.key,
               onclick: () => update(host, d => { d.attributes[ch.key] = Math.max(D.CHARACTERISTIC_BASE, v - 1); }) }, "−"),
             el("span", { class: "val", text: String(v) }),
-            el("button", { type: "button", disabled: v >= D.CHARACTERISTIC_MAX,
+            el("button", { type: "button", disabled: v >= D.CHARACTERISTIC_MAX, "data-bot": "wiz-up", "data-bot-key": ch.key, "data-bot-value": String(v),
               onclick: () => update(host, d => { d.attributes[ch.key] = Math.min(D.CHARACTERISTIC_MAX, v + 1); }) }, "+")
           )
         ),
@@ -304,14 +307,14 @@ const STEP_RENDERERS = {
             el("div", { style: "font-weight:600", text: "Years in the profession" }),
             el("div", { class: "small muted", text: `Age ${D.PROFESSION_RULES.startAge + years} · +${years * D.PROFESSION_RULES.repPerYear} Reputation · ${years * D.PROFESSION_RULES.cpPerYear} bonus points` })),
           el("div", { class: "stepper" },
-            el("button", { type: "button", disabled: years <= 0,
+            el("button", { type: "button", disabled: years <= 0, "data-bot": "wiz-down", "data-bot-key": "years",
               onclick: () => update(host, d => {
                 d.identity.professionYears = years - 1;
                 d.identity.age = D.PROFESSION_RULES.startAge + years - 1;
                 while (R.foeSlotsUsed(d.foe, d.identity.profession) > years - 1) d.foe.pop();
               }) }, "−"),
             el("span", { class: "val", text: String(years) }),
-            el("button", { type: "button", disabled: years >= D.PROFESSION_RULES.maxYears,
+            el("button", { type: "button", disabled: years >= D.PROFESSION_RULES.maxYears, "data-bot": "wiz-up", "data-bot-key": "years", "data-bot-value": String(years),
               onclick: () => update(host, d => {
                 d.identity.professionYears = years + 1;
                 d.identity.age = D.PROFESSION_RULES.startAge + years + 1;
@@ -401,13 +404,14 @@ const STEP_RENDERERS = {
             el("div", { class: "small muted", text:
               `${R.formulaLabel(s.key)} + rank · Base ${base}` + (has ? ` · max rank ${max}` : " · not trained") })),
           el("div", { class: "stepper" },
-            el("button", { type: "button", disabled: !has || (locked && rank <= 1),
+            el("button", { type: "button", disabled: !has || (locked && rank <= 1), "data-bot": "wiz-down", "data-bot-key": s.key,
               onclick: () => update(host, d => {
                 if (rank <= 1) { if (!locked) delete d.skills[s.key]; }
                 else d.skills[s.key] = rank - 1;
               }) }, "−"),
             el("span", { class: "val", text: has ? String(rank) : "—" }),
-            el("button", { type: "button", disabled: has && rank >= max,
+            el("button", { type: "button", disabled: has && rank >= max, "data-bot": "wiz-up", "data-bot-key": s.key, "data-bot-value": String(has ? rank : 0),
+              "data-bot-base": String(base), "data-bot-max": String(max),
               onclick: () => update(host, d => { d.skills[s.key] = has ? rank + 1 : 1; }) }, "+")
           )
         ));

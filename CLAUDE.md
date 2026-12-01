@@ -127,6 +127,20 @@ Recorded when play-bots (arti47/play-bots) was installed and ported, one questio
 | B5 | App gaps the bots found | **Fix both** | The Agent strip gained **Dossiers**; the encounter's + Add gained **Party member** (PB1, PB2) |
 | B6 | Sixth Sense in the check picker | **Table: hidden; solo: the GM's roll** | PB3 |
 
+### 1.6 Tour Decisions
+
+Recorded at the request for a bot to play solo through every function and rule and publish the walkthrough, one question at a time.
+
+| # | Question | Answer | Consequence |
+|---|---|---|---|
+| W1 | Shape of the run | **One long mission, steered** | `tour.js` plays three scenes (expected, altered, interrupt), forcing the branches through Manual dice entry, then End Mission, advancement, healing and a second mission |
+| W2 | Where it goes | **A private web page** | `bots/tour-page.cjs` writes `bots/reports/tour/walkthrough.html` with a screenshot per step, published as a claude.ai artifact |
+| W3 | Reader | **Both, in layers** | Each step's story on top; taps, dice, rule and referee verdicts folded under it |
+| W4 | Which agent | **Both** | Builds Elsa Pereira in the wizard to cover every creation rule, then plays as Aidan Hunter |
+| W5 | Findings | **Fix the clear ones, ask on the rest** | PB5 asked and fixed |
+| W6 | Keep it | **As a bot mode** | `npm run bots:tour` (`--modes tour`, excluded from the quick run) rebuilds steps and page |
+| W7 | Healing and Stun | **Healing skips Stun** | PB5 |
+
 ---
 
 ## 2. Source
@@ -374,7 +388,8 @@ Heavy with no Pain Resistance rolls.
 
 Exhaustion clears with 15 minutes (carrying), 30 minutes (running/swimming) or 5 hours
 sleep (stamina). The once-per-wound First Aid limit is enforced by a state flag cleared at
-End Session.
+End Session. Healing recovers a wound to a lesser wound or to none and never to Stun, which is a
+blow's momentary effect rather than a recovery state (`recoverWound()`, PB5).
 
 ### 3.12 Scene / session / adventure lifecycle
 
@@ -992,7 +1007,8 @@ layer carries the flag rather than the UI.
 | `fonts/` | The three bundled faces as latin woff2 (Special Elite, Apache 2.0; IBM Plex Sans and Mono, OFL 1.1) with their licences. In `APP_SHELL`, so the look holds offline |
 | `tests/` + `package.json` | Dev-only headless harness (`npm test`); `node_modules` gitignored; not in the SW app shell |
 | `README.md` | Setup, Firebase steps, the two printed-table corrections, licensing |
-| `bots/adapters/classified/` | **Play bots** (play-bots 1.2.0, `devDependencies`): `index.js` (modes, seats, the rules inventory, mutants, session scripts, AI-driver hooks), `flows.js` (taps and reads of the `data-bot` tags only), `referee.js` (the rules re-worked from the book and the printed Fate Chart fixture, never from `src/`). `bots/package.json` marks the folder CommonJS. Reports go to `bots/reports/` (gitignored). Dev-only, not in `APP_SHELL` |
+| `bots/adapters/classified/` | **Play bots** (play-bots 1.2.0, `devDependencies`): `index.js` (modes, seats, the rules inventory, mutants, session scripts, AI-driver hooks), `flows.js` (taps and reads of the `data-bot` tags only), `referee.js` (the rules re-worked from the book and the printed Fate Chart fixture, never from `src/`). `tour.js` (the `tour` mode: one steered solo playthrough recording a screenshot, taps, dice, rule and verdicts per step to `bots/reports/tour/steps.json`). `bots/package.json` marks the folder CommonJS. Reports go to `bots/reports/` (gitignored). Dev-only, not in `APP_SHELL` |
+| `bots/tour-page.cjs` | Builds the walkthrough page from the tour's record (`npm run bots:tour`). Dev-only |
 | `.claude/agents/solo-rpg-playtester.md`, `.claude/skills/play-bots/` | The AI playtester agent and the project skill play-bots installs |
 | `CLAUDE.md` | This file |
 
@@ -1370,7 +1386,7 @@ are flagged rather than presented as extracted (S1).
       - [x] Roll-log integration through `Store.addRoll()`.
       - [x] Regression checks: chart monotonicity, derived thresholds, event trigger,
             chaos clamping, list weighting, and every table exactly 100 entries.
-- [x] **Hardening.** Committed regression harness (1692 checks); accessibility pass;
+- [x] **Hardening.** Committed regression harness (1698 checks); accessibility pass;
       rules-accuracy audit with every finding closed (§11).
 
 ---
@@ -1558,6 +1574,7 @@ the book. Each finding was an app fault, fixed with the user's agreement (B5, B6
 | PB1 | **Once an agent was open, nothing led back to the dossier list.** The redesign (U3) made Home the Mission once a dossier exists and left `#/create` with no link, so a second agent could not be recruited and a table on one device could not pass between seats | The list joins the Agent strip as **Dossiers**, and leads with your own agents (the open one marked) above the published ones and Build my own | The Agent strip reads Dossier · Gear · Advance · Dossiers on all four pages; the bots' table modes reach it by tap |
 | PB2 | **The encounter could not seat another player's agent.** Start an encounter adds the open dossier; + Add offered NPCs, OSIRIS, animals and a name, but no dossier | **Party member** on + Add lists the dossiers on this device not yet in the fight, with their Speed and wound | The GM bot seats every player in `p2-gm` and `p3-gm` |
 | PB3 | **A player could roll Sixth Sense from Try something.** The book: rolled by the GM only, never invoked by a player (§3.6) | At a table the player's picker leaves it out (the GM rolls it from the dossier's sheet, which marks it); in solo, with no GM, it is offered apart under **GM rolls** and labelled the GM's roll | A browser check on both pickers; the referee's `sixth-sense` rule and its mutant |
+| PB5 | Found by the tour: **First Aid healed a Light Wound to Stun.** `healWound()` walked the full ladder, which is right for armour, Hero Points and vehicle occupancy at the moment of a hit, but healing over time recovers a wound to a lesser wound or none — Stun is a blow's momentary effect, not a recovery state (W7) | `recoverWound()` in `rules.js` skips Stun and serves First Aid, natural healing and hospital care; `healWound()` keeps the full ladder for reductions at the hit | Unit checks: Light heals to unhurt, Medium to Light, Heavy two ranks to Light, while armour still takes Light to Stun; the tour's referee checks First Aid on a live dossier |
 | PB4 | The harness skipped every browser check on a container whose Chromium sits under `chrome-linux64/` | `tests/run.js` looks there too | 1692 checks run, browser included |
 
 **Verified against scans supplied after the first build:** the Physical Traits Table (nine bands, both columns), the Wound Rank Accumulation grid, the Characteristics and Skills cost tables, the Potential Abilities list, the Ch.6 experience modifiers and expenditures, and the Skill Rank cap note in both chapters. The Multiplication Table error survives into the official character-sheet PDF.
@@ -1691,3 +1708,4 @@ tables are this app's own work and are marked as such (S6).
 | 2026-10-10 | A *Make 2 Adjustments* is two adjustments (SA14): a further 7–10 or a repeat while resolving them is re-rolled, not doubled | Reported with a screenshot of five adjustments, one twice. Root cause: the loop added two dice for every 7–10 it met, not only the first, and never checked for repeats. The rule now lives in `data-solo.js` as `resolveSceneAdjustment()`. Rules fidelity: the printed table is unchanged | 1652 checks green, including the reported run reading as two changes | `classified-v66` |
 | 2026-10-12 | Story beats (§1.4 G1–G8, §3.20.7, SA15, `SCHEMA_VERSION` 15): the newest solo result on the Mission asks *What happens?* with a starter line, saves the player's line on the journal row, shows it large with the result as a footnote, and then offers the moves that fit the result; any beat can be written later from the Mission or the Case board; Copy all and the case file print the player's words. New `src/beat.js` | Reported: the app did not run like a computer game and the game–journal link was weak. Asked one question at a time; the answers were a narrative RPG, *I am never asked to write*, after every result, words first, a starter line, result leads to the next step, solo only, tap to edit. Rules fidelity: no rule data, `rules.js`, `derived.js` or fixture changed; no next move re-rolls, re-asks the same Fate question, or spends Hero Points outside the result dialog. SA15 root causes above | 1688 checks green, including the writer, its starter, Write it, words-first card, the No moves, a move opening the Fate dial, a check keeping its Quality, Skip, tap-to-write later, and notes not being beats. axe-core clean on the writer, the moves and the dialog in light, dark and night ops at 320 and 390px bar `meta-viewport`; zero overflow; zero console errors | `classified-v67` |
 | 2026-12-01 | Installed and ported play-bots 1.2.0 (arti47/play-bots, §1.5 B1–B6): `bots/adapters/classified/` with modes `solo`, `p2-gm`, `p3-gm`, a 43-rule inventory (19 checked, 3 manual, 21 gaps with reasons), 12 mutants, story-beat play and AI-driver hooks; `data-bot` tags across the shared dialogs, the roller, the Mission, the Case board chain, the encounter and the recruitment. Fixed what the bots found (PB1–PB4): the Dossiers page on the Agent strip, **Party member** on the encounter's + Add, Sixth Sense out of a table player's picker and apart as the GM's roll in solo, and the harness's Chromium lookup | Asked to install the play bots and port them to this game; decisions taken one question at a time. Root causes: the U3 redesign removed the only route to `#/create` once a dossier existed; `openAddCombatant()` was written before tables shared a device; `openSkillPicker()` never read `gmRolled`; the harness listed `chrome-linux/` only. Package registries are blocked in this environment, so play-bots was installed from its v1.2.0 tag by hand and the lock entry written at that commit (its one dependency, playwright-core ^1.49, is the locked 1.62). Rules fidelity: no rule data, `rules.js`, `derived.js` or fixture changed; the referee is written from §3 and the printed Fate Chart fixture, never from `src/` | 1692 checks green, browser included. `npm run bots:quick`: 3/3 modes clean, 19 of 43 rules exercised, none checked-but-idle. `npx play-bots mutate`: 12/12 caught. axe and overflow unchanged by tags | `classified-v68` |
+| 2026-12-01 | The solo tour (§1.6 W1–W7): a `tour` bot mode that plays one steered solo mission through every app function (95 of 95) and every rule it can reach (24 of 43 refereed, 12 more used), recording a screenshot, taps, dice, rule and verdict per step; `bots/tour-page.cjs` builds the illustrated walkthrough, published as a private artifact. Fixed what it found (PB5): healing skips Stun | Asked for a full solo playthrough using every function and rule, published step by step; decided one question at a time. Root cause of PB5: one function served both reductions at the hit, where Stun is a rung, and recovery over time, where it is not. A handful of `data-bot` tags added where the tour had no handle (the wizard's steppers and budget, the empty Mission card, the Meaning Table rows). Rules fidelity: no rule data or fixture changed; `rules.js` gains `recoverWound()` | 1698 checks green. Tour (seed 11): 91 steps, 103/103 referee checks passed. `npm run bots:quick` 3/3 clean; `npx play-bots mutate` 12/12 caught | `classified-v69` |

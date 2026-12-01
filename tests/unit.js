@@ -140,6 +140,12 @@ export function unitTests(t) {
   t.eq(R.healWound("heavy", 1), "medium", "healing one rank from Heavy gives Medium");
   t.eq(R.healWound("light", 3), "none", "over-healing bottoms out at unhurt");
   t.eq(R.healWound("killed", 5), "killed", "the dead do not heal");
+  t.eq(R.recoverWound("light", 1), "none", "PB5: First Aid on a Light Wound heals to unhurt, not Stun");
+  t.eq(R.recoverWound("medium", 1), "light", "PB5: healing a Medium Wound gives Light");
+  t.eq(R.recoverWound("heavy", 2), "light", "PB5: a two-rank hospital stay from Heavy gives Light");
+  t.eq(R.recoverWound("stun", 1), "none", "PB5: a Stun recovers to unhurt");
+  t.eq(R.recoverWound("killed", 1), "killed", "PB5: the dead do not recover");
+  t.eq(R.healWound("light", 1), "stun", "armour and Hero Points still reduce Light to Stun at the hit");
 
   /* ---------------- opposed procedures ---------------- */
 

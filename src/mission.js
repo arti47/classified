@@ -441,5 +441,5 @@ function emptyCard(artKey, title, action, go) {
   return el("div", { class: "empty" },
     el("div", { class: "big" }, art(artKey)),
     el("h2", { text: title }),
-    el("button", { class: "btn primary", type: "button", onclick: go }, action));
+    el("button", { class: "btn primary", type: "button", onclick: go, "data-bot": "mission-go", "data-bot-phase": "none" }, action));
 }
