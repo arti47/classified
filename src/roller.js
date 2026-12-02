@@ -4,7 +4,7 @@
  * wherever they are invoked.
  */
 
-import { el, clear, d100, d10, die, announce, clamp, dfLabel, signed, percent, diceFaces, d100Faces } from "./core.js";
+import { el, clear, d100, d10, die, announce, clamp, dfLabel, signed, diceFaces, d100Faces } from "./core.js";
 import { modal, showToast, promptModal, chooseModal, confirmModal, tileModal, landFeedback } from "./ui.js";
 import * as D from "../data.js";
 import * as R from "./rules.js";
@@ -598,7 +598,11 @@ export function openAttack(character, weapon, options = {}) {
       text: `Effective Damage Rank: ${dr || "none"}` }));
     Object.assign(body.dataset, { bot: "attack-setup", botWeapon: weapon ? weapon.key || weapon.name : "", botHth: isHTH ? "1" : "0",
       botTargetspeed: String(state.targetSpeed), botAction: state.action, botRange: state.rangeBand, botDr: dr || "",
-      botTarget: state.targetId || "", botSkill: skillKey || "" });
+      botTarget: state.targetId || "", botSkill: skillKey || "",
+      // What the Damage Rank is built from, as the catalogue and the sheet print it.
+      botWeapondr: weapon?.dr || "", botWeapondrburst: weapon?.drBurst || "", botDrbonus: String(weapon?.drBonus || 0),
+      botStr: String(character.attributes.str), botBurst: state.burst ? "1" : "0",
+      botSilencer: state.silencer ? "1" : "0", botHollow: state.hollowPoint ? "1" : "0" });
   }
   drawControls();
 
@@ -657,7 +661,7 @@ export function openAttack(character, weapon, options = {}) {
           presentResult(res, {
             character,
             extra: r => damagePanel(r, dr, {
-              jammed, weapon,
+              jammed, weapon, hth: isHTH, roll: rollValue,
               woundBonus: (state.action === "specific" || state.action === "targeted") ? 2 : 0,
               specificAction: isHTH ? state.action : null,
               targetId: state.targetId || null
@@ -679,6 +683,11 @@ function woundByOrder(i) {
 function damagePanel(res, damageRank, opts = {}) {
   const wrap = el("div", { style: "margin-top:12px", "data-bot": "damage", "data-bot-quality": String(res.quality),
     "data-bot-dr": damageRank || "", "data-bot-wound": "none", "data-bot-bonus": String(opts.woundBonus || 0) });
+  // The weapon's Misfire range and what the roll did to it, for the bots' referee.
+  const misTag = () => Object.assign(wrap.dataset, { botRoll: String(opts.roll ?? res.roll), botMis: opts.weapon?.mis || "",
+    botFirearm: opts.hth ? "0" : "1", botJammed: opts.jammed ? "1" : "0",
+    botWrecked: !opts.hth && (opts.roll ?? res.roll) === 100 ? "1" : "0" });
+  misTag();
 
   if (opts.jammed) {
     wrap.appendChild(el("div", { class: "banner warn", text: res.note }));
@@ -698,6 +707,7 @@ function damagePanel(res, damageRank, opts = {}) {
   if (wound && opts.woundBonus) wound = woundByOrder(woundOrder(wound) + opts.woundBonus);
   Object.assign(wrap.dataset, { bot: "damage", botQuality: String(res.quality), botDr: damageRank, botWound: wound || "none",
     botBonus: String(opts.woundBonus || 0), botTarget: opts.targetId || "" });
+  misTag();
 
   wrap.appendChild(el("div", { class: "banner ok" },
     el("b", { text: `Hit for a ${R.woundLevel(wound).name}` }),
@@ -756,35 +766,52 @@ function applyWoundToCombatant(id, wound) {
 }
 
 /** Apply a wound to the active character with the full consequence chain. */
-export async function applyDamageToCharacter(character, incomingWound) {
+export async function applyDamageToCharacter(character, incomingWound, hit = null) {
   const { before, after } = applyWound(character, incomingWound);
   Store.updateActive(c => { c.state.wound = after; });
 
   const lines = [`${R.woundLevel(before).name} → ${R.woundLevel(after).name}`];
+  if (hit && hit.notes) lines.unshift(...hit.notes);
   const w = R.woundLevel(after);
+  const tag = { bot: "wound-applied", botWas: before, botIncoming: incomingWound, botAfter: after };
 
   if (after === "stun") {
     const r = await getD100("Stun Table d100");
     const rounds = R.stunRounds(r);
+    Object.assign(tag, { botStunroll: String(r), botStunrounds: String(rounds) });
     lines.push(`Stunned for ${rounds} round${rounds === 1 ? "" : "s"} (rolled ${r}). The GM should keep the duration secret.`);
   }
   if (w.painDF) lines.push(`Pain Resistance: Difficulty Factor ${w.painDF} Willpower, now and every round in the Declaration Phase.`);
   if (w.dfMod) lines.push(`Standing penalty of ${w.dfMod} Difficulty Factor on all actions until healed.`);
+  tag.botPaindf = w.painDF ? String(w.painDF) : "";
 
+  // The scar check is a d100 against the wound's chance, and the location a second d100 —
+  // both through getD100, so physical dice can be entered for them like any other roll.
   const chance = R.scarChance(after);
-  if (chance > 0 && percent(chance)) {
-    const locRoll = d100();
-    const loc = R.scarLocation(locRoll);
-    Store.updateActive(c => {
-      c.scars.push({ location: loc, note: `${w.name}` });
-      c.reputation = (c.reputation || 0) + D.SCAR_REPUTATION;
-    });
-    lines.push(`Scarred: ${loc}. Reputation +${D.SCAR_REPUTATION} once the scar is visible.`);
+  tag.botScarchance = String(Math.round(chance * 100));
+  if (chance > 0) {
+    const scarRoll = await getD100("Scar d100");
+    tag.botScarroll = String(scarRoll);
+    if (scarRoll <= Math.round(chance * 100)) {
+      const locRoll = await getD100("Scar location d100");
+      const loc = R.scarLocation(locRoll);
+      const repBefore = Store.activeCharacter()?.reputation || 0;
+      Store.updateActive(c => {
+        c.scars.push({ location: loc, note: `${w.name}` });
+        c.reputation = (c.reputation || 0) + D.SCAR_REPUTATION;
+      });
+      Object.assign(tag, { botScarred: "1", botLocroll: String(locRoll), botLoc: loc,
+        botRepbefore: String(repBefore), botRepafter: String(Store.activeCharacter()?.reputation || 0) });
+      lines.push(`Scarred: ${loc}. Reputation +${D.SCAR_REPUTATION} once the scar is visible.`);
+    } else tag.botScarred = "0";
   }
+  if (hit) Object.assign(tag, hit.tag || {});
 
+  const body = el("div", {}, ...lines.map(t => el("p", { text: t })));
+  Object.assign(body.dataset, tag);
   modal({
     title: "Damage applied",
-    body: el("div", {}, ...lines.map(t => el("p", { text: t }))),
+    body,
     actions: [{ label: "OK", kind: "primary" }]
   });
   return after;
@@ -811,6 +838,7 @@ function opposedPanel(character, skillKey, res) {
 
   // Stealth only hands the observer a check on a Fair; better is clean, worse is automatic.
   if (proc.onlyOnQuality) {
+    Object.assign(wrap.dataset, { bot: "opposed", botProc: proc.key, botActorq: String(res.quality), botDf: failed ? "auto" : "none" });
     if (failed) {
       wrap.appendChild(el("div", { class: "banner warn" },
         el("b", { text: "Noticed" }),
@@ -831,6 +859,7 @@ function opposedPanel(character, skillKey, res) {
         ? proc.fixedDF
         : D.clampDF(res.quality * (proc.multiplier || 1)));
 
+  Object.assign(wrap.dataset, { bot: "opposed", botProc: proc.key, botActorq: String(res.quality), botDf: String(df) });
   wrap.appendChild(el("div", { class: "banner" },
     el("b", { text: proc.opponent }),
     el("div", { class: "small", text: `${proc.desc} That is Difficulty Factor ${dfLabel(df)} here.` })));
@@ -881,6 +910,9 @@ export async function opposedByQuality(opts) {
       });
       presentResult(opRes, {
         title: opponentLabel,
+        extra: () => el("p", { class: "small muted", style: "margin-top:10px", "data-bot": "opposed", "data-bot-proc": skillKey,
+          "data-bot-actorq": String(r.quality), "data-bot-df": String(targetDF),
+          text: `Against your ${D.QUALITY_NAMES[r.quality]}, they roll at Difficulty Factor ${dfLabel(targetDF)}.` }),
         onDone: o => { if (onComplete) onComplete(r, o); }
       });
     }
@@ -1028,7 +1060,8 @@ export function openPersuasion(character) {
             character,
             extra: r => {
               const code = R.persuadeResult(r.quality, state.targetWil);
-              const box = el("div", { style: "margin-top:12px" });
+              const box = el("div", { style: "margin-top:12px", "data-bot": "outcome", "data-bot-proc": "persuade",
+                "data-bot-quality": String(r.quality), "data-bot-wil": String(state.targetWil), "data-bot-code": code });
               box.appendChild(el("div", { class: "banner " + (code === "Y" ? "ok" : code === "N" ? "warn" : ""),
                 text: D.PERSUADE_RESULT_TEXT[code] }));
               if (r.quality === 1) box.appendChild(el("p", { class: "small muted", text: D.PERSUADE_SUPERB_BONUS }));
@@ -1104,7 +1137,8 @@ export function openCoercion(character, kind = "interrogation") {
             extra: r => {
               const modQ = R.coercionQuality(r.quality, state.targetWil);
               const info = D.SKILL_TIME_INFO[modQ];
-              const box = el("div", { style: "margin-top:12px" });
+              const box = el("div", { style: "margin-top:12px", "data-bot": "outcome", "data-bot-proc": skillKey,
+                "data-bot-quality": String(r.quality), "data-bot-wil": String(state.targetWil), "data-bot-code": String(modQ) });
               box.appendChild(el("div", { class: "banner " + (modQ >= 5 ? "warn" : "ok") },
                 el("b", { text: `Modified result: ${D.QUALITY_NAMES[modQ]}` }),
                 el("div", { class: "small", text: `Information gained: ${info.info} · Time: ${info.timeLabel}` })
@@ -1177,6 +1211,8 @@ export function openReputationCheck(character) {
             extra: r => {
               const code = R.reputationResult(r.quality, state.rep);
               return el("div", { class: "banner " + (code === "Y" ? "warn" : code === "N" ? "ok" : ""), style: "margin-top:12px",
+                "data-bot": "outcome", "data-bot-proc": "reputation", "data-bot-quality": String(r.quality),
+                "data-bot-rep": String(state.rep), "data-bot-code": code,
                 text: D.REPUTATION_RESULT_TEXT[code] });
             }
           });
@@ -1247,7 +1283,8 @@ export function openReaction(character) {
             extra: r => {
               const key = R.reactionFromQuality(r.quality);
               const react = R.REACTION_BY_KEY[key];
-              return el("div", { class: "banner", style: "margin-top:12px" },
+              return el("div", { class: "banner", style: "margin-top:12px", "data-bot": "outcome", "data-bot-proc": "reaction",
+                "data-bot-quality": String(r.quality), "data-bot-code": key },
                 el("b", { text: react.name }), el("div", { class: "small", text: react.desc }));
             }
           });
@@ -1305,7 +1342,8 @@ export function openGambling(character) {
                 extra: second => {
                   const code = R.gamblingResult(state.game, first.quality, second.quality);
                   const text = D.GAMBLING_CODE_TEXT[code] || `Hand value: ${D.QUALITY_NAMES[code] || code}`;
-                  return el("div", { class: "banner", style: "margin-top:12px" },
+                  return el("div", { class: "banner", style: "margin-top:12px", "data-bot": "outcome", "data-bot-proc": "gambling",
+                    "data-bot-game": state.game, "data-bot-q1": String(first.quality), "data-bot-q2": String(second.quality), "data-bot-code": String(code) },
                     el("b", { text: `Result: ${code}` }), el("div", { class: "small", text }));
                 }
               });
@@ -1430,6 +1468,10 @@ function chaseOutcome(res, mv, veh, state, mods, character) {
   const box = el("div", { style: "margin-top:12px" });
   const belowLimit = veh && state.bid < veh.pl;
   const failed = res.quality >= D.QUALITY.FAILURE;
+  Object.assign(box.dataset, { bot: "chase", botManeuver: mv.key, botBid: String(state.bid), botQuality: String(res.quality),
+    botControldf: String(mv.controlDF), botChecks: String((failed ? 1 : 0) + (belowLimit ? 1 : 0)), botPl: veh ? String(veh.pl) : "",
+    botSteps: !failed && mv.key === "follow" ? String(D.FOLLOW_ESCAPE_STEPS[res.quality]) : "",
+    botOppdf: !failed && mv.key === "fastturn" ? String(D.clampDF(res.quality * 2)) : !failed && mv.key === "turn180" ? String(res.quality) : "" });
 
   if (!failed) {
     let text = "Manoeuvre succeeded.";
@@ -1478,7 +1520,9 @@ async function runControlChecks(character, mv, state, veh, mods, count) {
           if (r.quality < D.QUALITY.FAILURE) return el("div", { class: "banner ok", style: "margin-top:12px", text: "Control held — no accident." });
           const vehicleWound = R.accidentWound(mv.key, state.bid);
           const occupant = R.occupantWound(vehicleWound, { seatbelt: Settings.seatbelts(), airbag: false });
-          const wrap = el("div", { style: "margin-top:12px" });
+          const wrap = el("div", { style: "margin-top:12px", "data-bot": "accident", "data-bot-maneuver": mv.key,
+            "data-bot-bid": String(state.bid), "data-bot-vehicle": vehicleWound || "", "data-bot-occupant": occupant || "",
+            "data-bot-seatbelt": Settings.seatbelts() ? "1" : "0" });
           wrap.appendChild(el("div", { class: "banner warn" },
             el("b", { text: "Accident" }),
             el("div", { class: "small", text: `Vehicle takes a ${R.woundLevel(vehicleWound).name}. Occupants take a ${R.woundLevel(occupant).name}.` })
@@ -1672,7 +1716,8 @@ export function openTailing(character) {
         const res = resolve({ baseChance: base, df, rollValue, label: proc.opponent });
         presentResult(res, {
           title: proc.opponent,
-          extra: o => el("p", { class: "small muted", style: "margin-top:10px", text:
+          extra: o => el("p", { class: "small muted", style: "margin-top:10px", "data-bot": "opposed", "data-bot-proc": "tailing",
+            "data-bot-actorq": String(r.quality), "data-bot-df": String(df), text:
             o.quality >= D.QUALITY.FAILURE ? "They do not spot you." : "They have spotted you." })
         });
       }
@@ -1791,9 +1836,140 @@ export function openWeaponPicker(character, options = {}) {
 }
 
 export function openTakeDamage(character) {
-  const items = D.WOUND_LEVELS
-    .filter(w => w.key !== "none")
-    .map(w => ({ key: w.key, label: w.name, desc: w.desc || "" }));
+  const items = [{ key: "__hit", label: "From a hit — work it out",
+    desc: "Their Success Quality and Damage Rank, then your armour, a Strength shrug-off and Hero Points." }]
+    .concat(D.WOUND_LEVELS
+      .filter(w => w.key !== "none")
+      .map(w => ({ key: w.key, label: w.name, desc: w.desc || "" })));
   chooseModal("Apply a wound", items, { intro: "Wounds are additive — this will be combined with any wound already carried." })
-    .then(key => { if (key) applyDamageToCharacter(character, key); });
+    .then(key => {
+      if (key === "__hit") openIncomingHit(character);
+      else if (key) applyDamageToCharacter(character, key);
+    });
+}
+
+/* What armour column a blow reads, by what it was struck with. */
+const HIT_KINDS = [
+  { key: "firearm", label: "Firearm", armour: "firearm" },
+  { key: "cutting", label: "Blade or point", armour: "cutting", sharp: true },
+  { key: "blunt", label: "Blunt weapon", armour: "blunt", hth: true },
+  { key: "bare", label: "Bare hands", armour: "blunt", hth: true }
+];
+
+/**
+ * A hit on the agent, worked out in the book's order (§3.10): the attacker's Success Quality
+ * and Damage Rank; body armour taking its steps off the Damage Rank, unless the blow was a
+ * Targeted Blow or Specific Fire, which ignore armour and add two Wound Ranks; the wound read
+ * off the table; a Strength 14-15 shrug-off of two ranks against bare hands or a blunt weapon;
+ * then Hero Points, one per Wound Rank. The result goes through the accumulation table like any
+ * other wound. The spec listed all three escape hatches as implemented and none had a control.
+ */
+export function openIncomingHit(character) {
+  const worn = (character.inventory.items || []).filter(i => i.kind === "armor" && R.BODY_ARMOR_BY_KEY[i.key]);
+  const state = { quality: 3, dr: "D", kind: "firearm", targeted: false,
+    armour: (worn.find(i => i.equipped) || worn[0] || {}).key || "" };
+  const body = el("div", {});
+  const controls = el("div", {});
+  body.appendChild(controls);
+
+  const chips = (label, opts, cur, set) => {
+    controls.appendChild(el("div", { class: "field-label", style: "margin-top:10px", text: label }));
+    controls.appendChild(el("div", { class: "chip-wrap" }, opts.map(o => el("button", {
+      class: "chip" + (o.key === cur ? " on" : ""), type: "button", onclick: () => { set(o.key); draw(); }
+    }, o.label))));
+  };
+
+  function work() {
+    const kind = HIT_KINDS.find(k => k.key === state.kind);
+    const arm = state.armour ? R.BODY_ARMOR_BY_KEY[state.armour] : null;
+    const steps = arm && !state.targeted ? (arm[kind.armour] || 0) : 0;
+    const dr = steps ? R.shiftDamageRank(state.dr, -steps) : state.dr;
+    let wound = dr ? R.woundFromHit(state.quality, dr) || "none" : "none";
+    if (state.targeted && wound !== "none") wound = woundByOrder(woundOrder(wound) + D.SPECIFIC_FIRE_WOUND_BONUS);
+    return { kind, arm, steps, dr, wound };
+  }
+
+  function draw() {
+    clear(controls);
+    chips("Their Success Quality", [1, 2, 3, 4].map(q => ({ key: q, label: D.QUALITY_NAMES[q] })), state.quality, v => { state.quality = v; });
+    chips("Damage Rank", D.DAMAGE_RANKS.map(r => ({ key: r, label: r })), state.dr, v => { state.dr = v; });
+    chips("Struck with", HIT_KINDS, state.kind, v => { state.kind = v; });
+    controls.appendChild(el("label", { class: "row tight", style: "margin-top:10px" },
+      el("input", { type: "checkbox", checked: state.targeted, onchange: e => { state.targeted = e.target.checked; draw(); } }),
+      el("span", { text: "A Targeted Blow or Specific Fire (+2 Wound Ranks, ignores armour)" })));
+    chips("Body armour worn", [{ key: "", label: "None" }].concat(worn.map(i => ({ key: i.key, label: i.name }))), state.armour, v => { state.armour = v; });
+    const w = work();
+    controls.appendChild(el("div", { class: "banner ok", style: "margin-top:12px" },
+      el("b", { text: w.wound === "none" ? "No wound" : `A ${R.woundLevel(w.wound).name}` }),
+      el("div", { class: "small", text: `Damage Rank ${state.dr}` +
+        (w.steps ? ` − ${w.steps} for ${w.arm.name} = ${w.dr || "below A, no effect"}` : "") +
+        ` × ${D.QUALITY_SHORT[state.quality]}` + (state.targeted ? " and +2 Wound Ranks" : "") })));
+    Object.assign(body.dataset, { bot: "hit-setup", botQuality: String(state.quality), botDr: state.dr, botKind: state.kind,
+      botTargeted: state.targeted ? "1" : "0", botArmour: state.armour, botSteps: String(w.steps), botReduced: w.dr || "",
+      botWound: w.wound });
+  }
+  draw();
+
+  modal({
+    title: "Take a hit",
+    body,
+    actions: [
+      { label: "Cancel", kind: "ghost" },
+      { label: "Take the hit", kind: "primary", bot: "hit-go", onClick: () => takeHit(character, state, work()) }
+    ]
+  });
+}
+
+async function takeHit(character, state, w) {
+  const notes = [];
+  const tag = { botRaw: w.wound, botArmour: state.armour, botArmoursteps: String(w.steps) };
+  let wound = w.wound;
+  if (w.steps) notes.push(`${w.arm.name} took ${w.steps} step${w.steps === 1 ? "" : "s"} off the Damage Rank.`);
+
+  // Strength 14-15 shrugs off two ranks of a bare-handed or blunt Hand-to-Hand wound (§3.10).
+  const shrug = D.SHAKE_OFF_DAMAGE;
+  const str = Number(character.attributes.str) || 0;
+  if (wound !== "none" && w.kind.hth && !w.kind.sharp && str >= shrug.minStrength) {
+    const go = await confirmModal(`Strength ${str}: a Difficulty Factor ${shrug.df} Strength check takes ${shrug.ranksReduced} ranks off a ${R.woundLevel(wound).name}. Roll it?`,
+      { title: "Shrug it off", okLabel: "Roll Strength" });
+    if (go) {
+      const rollValue = await getD100("Strength shrug-off d100");
+      const res = resolve({ baseChance: str, df: shrug.df, rollValue, label: "Strength shrug-off" });
+      const r = await new Promise(done => presentResult(res, { character, onDone: done }));
+      tag.botShrug = String(r.quality);
+      if (r.quality < D.QUALITY.FAILURE) {
+        const was = wound;
+        wound = R.healWound(wound, shrug.ranksReduced);
+        notes.push(`Shrugged off: ${R.woundLevel(was).name} → ${R.woundLevel(wound).name}.`);
+      } else notes.push("The shrug-off failed.");
+    }
+  }
+  tag.botAftershrug = wound;
+
+  // Hero Points: one per Wound Rank, spent by the target after the hit (§3.3).
+  const hp = Number(Store.activeCharacter()?.state.heroPoints) || 0;
+  const ranks = woundOrder(wound);
+  tag.botHerobefore = String(hp);
+  let spend = 0;
+  if (hp > 0 && ranks > 0) {
+    const max = Math.min(hp, ranks);
+    const typed = await promptModal(`A ${R.woundLevel(wound).name} is coming. Spend Hero Points to take it down one Wound Rank each (you have ${hp}).`,
+      { title: "Hero Points", type: "number", value: "0", okLabel: "Spend" });
+    spend = clamp(parseInt(typed, 10) || 0, 0, max);
+    if (spend) {
+      const was = wound;
+      wound = R.healWound(wound, spend * D.HERO_POINT_RULES.costPerWoundStep);
+      Store.updateActive(c => { c.state.heroPoints = Math.max(0, (c.state.heroPoints || 0) - spend); });
+      character.state.heroPoints = Math.max(0, (character.state.heroPoints || 0) - spend);
+      notes.push(`${spend} Hero Point${spend === 1 ? "" : "s"}: ${R.woundLevel(was).name} → ${R.woundLevel(wound).name}.`);
+    }
+  }
+  Object.assign(tag, { botSpent: String(spend), botHeroafter: String(Number(Store.activeCharacter()?.state.heroPoints) || 0) });
+  if (wound === "none") {
+    const body = el("div", {}, ...notes.concat(["No wound lands."]).map(t => el("p", { text: t })));
+    Object.assign(body.dataset, { bot: "wound-applied", botWas: character.state.wound, botIncoming: "none", botAfter: character.state.wound, ...tag });
+    modal({ title: "Damage applied", body, actions: [{ label: "OK", kind: "primary" }] });
+    return;
+  }
+  await applyDamageToCharacter(character, wound, { notes, tag });
 }

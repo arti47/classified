@@ -3626,6 +3626,39 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       t.ok(sixth.solo.includes("gm:sixthsense") && !sixth.solo.includes("skill:sixthsense"),
         "in solo it is offered apart, as the GM's roll");
 
+      // The incoming hit (PB9), NPC tables (PB8): armour, the rank floor, a Contact's tables.
+      const hit = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const ui = await import("./src/ui.js");
+        const Store = await import("./src/store.js");
+        const R = await import("./src/roller.js");
+        const C = await import("./src/combat.js");
+        const N = await import("./data-npcs.js");
+        ui.closeAllModals(); await wait(60);
+        Store.updateActive(c => { c.inventory.items.push({ id: "armt", key: "lvl2", kind: "armor", name: "Level 2 Body Armor", qty: 1, weight: 0, equipped: true }); });
+        R.openIncomingHit(Store.activeCharacter()); await wait(150);
+        const tag = () => ({ ...document.querySelector('.modal [data-bot="hit-setup"]').dataset });
+        const click = t => [...document.querySelectorAll(".modal button")].find(b => b.textContent.trim() === t).click();
+        click("Good (3)"); await wait(40); click("F"); await wait(40);
+        const vest = tag();
+        document.querySelector('.modal input[type=checkbox]').click(); await wait(40);
+        const aimed = tag();
+        ui.closeAllModals(); await wait(60);
+        Store.updateActive(c => { c.inventory.items = c.inventory.items.filter(i => i.id !== "armt"); });
+        const covert = N.NPC_CHARACTERISTIC_TABLES.covert.map(r => ["str", "dex", "wil", "per", "int"].map(k => r[k]).join(","));
+        let contactOk = true, punkMin = 99;
+        for (let i = 0; i < 60; i++) {
+          const n = C.generateNPC("contact", "agent");
+          if (!covert.includes(["str", "dex", "wil", "per", "int"].map(k => n.attrs[k]).join(","))) contactOk = false;
+          punkMin = Math.min(punkMin, C.generateNPC("civilian", "rookie").points);
+        }
+        return { vest, aimed, contactOk, punkMin };
+      });
+      t.eq(hit.vest.botReduced + "/" + hit.vest.botWound, "C/light", "a Level 2 vest takes three steps off a firearm's Damage Rank F, so a Good lands Light");
+      t.eq(hit.aimed.botSteps + "/" + hit.aimed.botWound, "0/incap", "Specific Fire ignores the vest and adds two Wound Ranks: Good at F is Medium, then Incapacitated");
+      t.ok(hit.contactOk, "PB8: a Contact rolls on the Covert Operative's characteristic table");
+      t.eq(hit.punkMin, 0, "PB8: a Punk's 1d10-4 Hero Points can come out at nothing, never below");
+
       t.eq(errors.length, 0, "zero JavaScript errors during the whole run" +
         (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
 

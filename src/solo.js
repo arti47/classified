@@ -1624,7 +1624,10 @@ export async function rollRandomEvent(adv, opts = {}) {
     subject = linked ? (linked.identity.name || "the character") : "the character";
   }
 
-  const body = el("div", {});
+  const body = el("div", { "data-bot": "event", "data-bot-focusroll": String(focusRoll), "data-bot-focus": focus.key,
+    "data-bot-list": focus.list || "", "data-bot-listroll": subjectRoll ? String(subjectRoll) : "",
+    "data-bot-subject": drawn && drawn.item ? drawn.item.id : "", "data-bot-table": tableKey,
+    "data-bot-rolls": pair.rolls.join(","), "data-bot-words": pair.words.join("|") });
   body.appendChild(el("div", { class: "banner" },
     el("b", { text: focus.name }),
     el("div", { class: "small", text: focus.desc }),
@@ -2350,7 +2353,8 @@ export async function rollMeaning(adv, tableKey) {
   const table = S.MEANING_BY_KEY[tableKey];
   const pair = await rollPair(tableKey);
 
-  const body = el("div", {});
+  const body = el("div", { "data-bot": "meaning", "data-bot-table": tableKey, "data-bot-second": table.pairWith || tableKey,
+    "data-bot-rolls": pair.rolls.join(","), "data-bot-words": pair.words.join("|") });
   body.appendChild(el("div", { class: "roll-result" },
     el("div", { class: "roll-quality is-words", text: pair.words.join(" · ") }),
     el("div", { class: "roll-formula", text: `${pair.label} · rolled ${pair.rolls.join(" and ")}` })));
@@ -2439,12 +2443,15 @@ function listSection(adv, which, title, sub) {
 
 export async function randomiseList(adv, which, title) {
   const roll = await soloD100(`${title} d100`);
-  const text = drawFromList(adv, which, roll);
+  const drawn = drawFromList(adv, which, roll, { withItem: true });
+  const text = drawn.text;
   save(a => { journal(a, "note", `${title} list → ${text}`, `d100 ${roll} → slot ${S.listSlot(roll)}`); });
   logSolo(adv, `${title} list`, roll, text, `slot ${S.listSlot(roll)} of ${S.LIST_SLOTS}`);
   modal({
     title: title + " list",
-    body: el("div", {},
+    body: el("div", { "data-bot": "list-roll", "data-bot-list": which, "data-bot-roll": String(roll),
+      "data-bot-picked": drawn.item ? drawn.item.id : "",
+      "data-bot-entries": (adv[which] || []).map(x => `${x.id}*${Math.max(1, Number(x.weight) || 1)}`).join(",") },
       el("div", { class: "banner ok", text }),
       el("p", { class: "small muted", text: `d100 ${roll} → slot ${S.listSlot(roll)} of ${S.LIST_SLOTS}. ${S.LIST_RULES.weighting}` })),
     actions: [{ label: "OK", kind: "primary" }]

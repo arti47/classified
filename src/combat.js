@@ -2,7 +2,7 @@
  * mission lifecycle engine (End Scene / End Session / End Mission) with a
  * confirmation summary and one-step undo. */
 
-import { el, clear, uid, signed, d100, d10, clamp, fmtDate, art, pick, rerender } from "./core.js";
+import { el, clear, uid, signed, d100, d10, die, clamp, fmtDate, art, pick, rerender } from "./core.js";
 import { modal, showToast, confirmModal, promptModal, chooseModal, tileModal } from "./ui.js";
 import * as D from "../data.js";
 import * as R from "./rules.js";
@@ -76,7 +76,9 @@ export function renderCombat(host) {
 
   // Order
   const order = orderedCombatants(state, state.phase);
-  const sec = el("div", { class: "section" },
+  const sec = el("div", { class: "section", "data-bot": "encounter-order", "data-bot-phase": state.phase,
+    "data-bot-ids": order.map(cb => cb.id).join(","), "data-bot-speeds": order.map(cb => cb.speed).join(","),
+    "data-bot-ties": order.map(cb => cb.tiebreak).join(",") },
     el("div", { class: "section-head" },
       el("div", { class: "section-title", text: state.phase === "declaration" ? "Declaration order (slowest first)" : "Action order (fastest first)" }),
       el("button", { class: "btn sm", type: "button", onclick: () => openAddCombatant(host), "data-bot": "encounter-add" }, "+ Add")));
@@ -436,8 +438,11 @@ async function openCombatantDamage(cb, host) {
 
 export function generateNPC(stereotypeKey, rankKey) {
   const stype = NPC_STEREOTYPES.find(s => s.key === stereotypeKey) || NPC_STEREOTYPES[0];
-  const table = NPC_CHARACTERISTIC_TABLES[stereotypeKey] || NPC_CHARACTERISTIC_TABLES.civilian;
-  const skillTable = NPC_SKILL_TABLES[stereotypeKey] || NPC_SKILL_TABLES.civilian;
+  // A Contact is built on another stereotype's tables (the Covert Operative's), which is what
+  // `usesTable` records; without it a Contact fell through to the Civilian tables.
+  const tableKey = stype.usesTable || stype.key;
+  const table = NPC_CHARACTERISTIC_TABLES[tableKey] || NPC_CHARACTERISTIC_TABLES.civilian;
+  const skillTable = NPC_SKILL_TABLES[tableKey] || NPC_SKILL_TABLES.civilian;
 
   const idx = d10() - 1;
   const skillIdx = d10() - 1;
@@ -457,12 +462,15 @@ export function generateNPC(stereotypeKey, rankKey) {
     skills[k] = Math.max(1, v + mod);
   }
 
+  // Hero or Villain Points: a Punk's 1d10-4 can come out at nothing, never below it.
   const pts = NPC_POINTS[rankKey] || NPC_POINTS.agent;
-  const points = Math.max(1, pts.base + (d10() + pts.offset));
+  const pointsRoll = d10();
+  const points = Math.max(0, pts.base + pointsRoll + pts.offset);
 
   const repRow = NPC_REPUTATION[rankKey] || NPC_REPUTATION.agent;
   let rep = repRow.base + repRow.offset;
-  for (let i = 0; i < repRow.dice; i++) rep += d100() % repRow.sides + 1;
+  const repRolls = [];
+  for (let i = 0; i < repRow.dice; i++) { const r = die(repRow.sides); repRolls.push(r); rep += r; }
 
   const speed = R.speedValue(attrs.per, attrs.dex);
   const name = `${rankRow.npcName} ${stype.name}`;
@@ -474,7 +482,9 @@ export function generateNPC(stereotypeKey, rankKey) {
 
   return {
     generated: true,
-    name, stereotype: stype.name, rank: rankKey, rankLabel: rankRow.npcName,
+    name, stereotype: stype.name, stereotypeKey: stype.key, rank: rankKey, rankLabel: rankRow.npcName,
+    // The dice behind the block, so it can be checked against the tables it came from.
+    rolls: { row: idx + 1, skills: skillIdx + 1, points: pointsRoll, reputation: repRolls },
     attrs, skills, baseChances, points, reputation: Math.max(0, rep),
     speed, hthDamage: R.hthDamageRank(attrs.str),
     interaction: {
@@ -497,6 +507,13 @@ export function rollWeakness(exclude = []) {
 
 export function showNPC(npc) {
   const body = el("div", {});
+  if (npc.generated && npc.rolls) {
+    const a0 = npc.attrs || {};
+    Object.assign(body.dataset, { bot: "npc", botStereotype: npc.stereotypeKey || "", botRank: npc.rank || "",
+      botRow: String(npc.rolls.row), botAttrs: ["str", "dex", "wil", "per", "int"].map(k => a0[k]).join(","),
+      botPoints: String(npc.points), botPointsroll: String(npc.rolls.points),
+      botRep: String(npc.reputation), botReprolls: (npc.rolls.reputation || []).join(","), botSpeed: String(npc.speed) });
+  }
 
   if (npc.title) body.appendChild(el("p", { class: "small muted", text: npc.title }));
   if (npc.description) body.appendChild(el("p", { text: npc.description }));

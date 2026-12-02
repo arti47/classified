@@ -8,6 +8,7 @@ import * as D from "../data.js";
 export const SKILL_BY_KEY = Object.fromEntries(D.SKILLS.map(s => [s.key, s]));
 export const PROFESSION_BY_KEY = Object.fromEntries(D.PROFESSIONS.map(p => [p.key, p]));
 export const FOE_BY_KEY = Object.fromEntries(D.FIELDS_OF_EXPERIENCE.map(f => [f.key, f]));
+export const BODY_ARMOR_BY_KEY = Object.fromEntries(D.BODY_ARMOR.map(a => [a.key, a]));
 export const WEAKNESS_BY_KEY = Object.fromEntries(D.WEAKNESSES.map(w => [w.key, w]));
 export const APPEARANCE_BY_KEY = Object.fromEntries(D.APPEARANCES.map(a => [a.key, a]));
 export const RANK_BY_KEY = Object.fromEntries(D.RANKS.map(r => [r.key, r]));
@@ -107,7 +108,8 @@ export function woundFromHit(quality, damageRank) {
 export function accumulateWound(current, incoming) {
   if (!incoming || incoming === "none") return current || "none";
   if (incoming === "killed") return "killed";
-  if (incoming === "stun") return current && current !== "none" ? current : "none";
+  // A Stun never worsens a wound already carried (A6) — but on an unhurt character it lands (PB7).
+  if (incoming === "stun") return current && current !== "none" ? current : "stun";
   if (!current || current === "none") return incoming;
   if (current === "stun") return incoming;
   if (current === "killed") return "killed";
@@ -136,10 +138,11 @@ export function areaWound(damageRank, feet) {
 /** Reduce a wound by n ranks at the moment of a hit (armour, Hero Points, vehicle occupancy) —
  *  the full ladder, Stun included. Healing after the fact uses `recoverWound()`. */
 export function healWound(key, ranks = 1) {
+  // A lethal hit is reducible like any other at the moment it lands: Hero Points, armour and a
+  // car's occupancy all work on the incoming rank. Only recovery afterwards treats Killed as final.
   const order = ["none", "stun", "light", "medium", "heavy", "incap", "killed"];
   const i = order.indexOf(key);
   if (i <= 0) return "none";
-  if (key === "killed") return "killed";
   return order[Math.max(0, i - ranks)];
 }
 

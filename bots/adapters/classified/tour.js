@@ -36,12 +36,13 @@ async function setToggle(ctx, name, key, on) {
   await press(ctx, name);
 }
 
-const T = { steps: [], taps: [], dice: [], verdicts: [], queue: [], covers: new Set(), section: "", n: 0 };
+const T = { steps: [], taps: [], dice: [], verdicts: [], queue: [], covers: new Set(), verified: new Set(), section: "", n: 0, hit: null };
 
 /* ---------------------------------------------------------------- the recorder */
 
 function reset() {
-  T.steps = []; T.taps = []; T.dice = []; T.verdicts = []; T.queue = []; T.covers = new Set(); T.section = ""; T.n = 0;
+  T.steps = []; T.taps = []; T.dice = []; T.verdicts = []; T.queue = []; T.covers = new Set(); T.verified = new Set(); T.section = ""; T.n = 0; T.hit = null;
+  SEEN.clear();
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, "shots"), { recursive: true });
 }
@@ -70,6 +71,7 @@ function hookVerify(ctx) {
   ctx.verify = async (bot, id, list) => {
     T.verdicts.push({ rule: id, ok: !(list && list.length), message: list && list.length ? list.map((f) => f.message).join("; ") : "" });
     T.covers.add("rule:" + id);
+    T.verified.add(id);
     return orig(bot, id, list);
   };
 }
@@ -148,8 +150,73 @@ async function answerDice(ctx) {
   }
 }
 
+/** The dossier as stored — for the bundles that change numbers the screen does not all show. */
+async function dossier(ctx) {
+  return ctx.page.evaluate(() => {
+    const id = localStorage.getItem("classified.activeCharacter");
+    let all = JSON.parse(localStorage.getItem("classified.characters") || "[]");
+    if (!Array.isArray(all)) all = Object.values(all);
+    const c = all.find((x) => x.id === id) || null;
+    return c && { xp: (c.xp && c.xp.total) || 0, rep: c.reputation || 0, hero: c.state.heroPoints || 0, missions: c.missions || 0,
+      gate: !!((c.advancedThisMission.skills || []).length || (c.advancedThisMission.attributes || []).length),
+      exhausted: !!c.state.exhausted, firstAid: !!c.state.firstAidUsed, wound: c.state.wound, rank: c.identity.rank, str: Number(c.attributes.str) };
+  });
+}
+
+/** Referee every tagged result on screen, once each: the procedures whose numbers the book fixes. */
+const SEEN = new Set();
+async function sweep(ctx) {
+  const p = ctx.bots[0];
+  const once = async (name, fn) => {
+    for (const r of await ctx.screen.all(name)) {
+      const k = name + JSON.stringify(r);
+      if (SEEN.has(k)) continue;
+      SEEN.add(k);
+      await fn(r);
+    }
+  };
+  await once("outcome", (o) => ctx.verify(p, "cross-reference", ref.crossReference(o)));
+  await once("opposed", (o) => ctx.verify(p, "opposed-procedures", ref.opposed(o)));
+  await once("chase", (c) => ctx.verify(p, "chases", ref.chases(c, null)));
+  await once("accident", (a) => ctx.verify(p, "chases", ref.chases(null, a)));
+  await once("damage", async (d) => { if (d.firearm === "1") await ctx.verify(p, "misfire", ref.misfire(d)); });
+  await once("npc", (n) => ctx.verify(p, "npc-generation", ref.npcGeneration(n)));
+  await once("event", (e) => ctx.verify(p, "event-focus", ref.eventFocus(e)));
+  await once("meaning", async (m) => { const v = ref.meaning(m); if (v.checked) await ctx.verify(p, "meaning-tables", v.out); });
+  await once("list-roll", (l) => ctx.verify(p, "adventure-lists", ref.adventureList(l)));
+  await once("encounter-order", (o) => ctx.verify(p, "initiative-order", ref.initiative(o)));
+  await once("carry", (c) => ctx.verify(p, "encumbrance", ref.encumbrance(c)));
+  await once("wound-applied", async (w) => {
+    if (w.incoming && w.incoming !== "none") await ctx.verify(p, "wound-accumulation", ref.accumulation(w));
+    await ctx.verify(p, "pain-resistance", ref.painResistance({ wound: w.after, paindf: w.paindf }));
+    if (w.stunroll) await ctx.verify(p, "stun-table", ref.stunTable(w));
+    if (w.scarroll || Number(w.scarchance)) await ctx.verify(p, "scars", ref.scars(w));
+    if (w.raw !== undefined && T.hit) {
+      const v = ref.hitReductions(w, T.hit);
+      if (T.hit.kind === "bare" || T.hit.kind === "blunt") await ctx.verify(p, "strength-shrug", v.shrug);
+      await ctx.verify(p, "hero-spends", v.hero);
+    }
+  });
+}
+
+/** Press Done down a chain of results (a seduction stage and its resistance, two gambling hands),
+ *  refereeing each, and stop on the last dialog so the step's picture shows how it ended. */
+async function finishChain(ctx) {
+  for (let i = 0; i < 6; i++) {
+    await sweep(ctx);
+    if (!(await ctx.screen.has("roll-done"))) break;
+    const d = await ctx.screen.all("dialog");
+    await tap(ctx, "roll-done"); T.taps.push("Done");
+    await wait(ctx, 400);
+    await answerDice(ctx);
+    if ((await ctx.screen.all("dialog")).length < d.length && !(await ctx.screen.has("roll-done"))) break;
+  }
+  await sweep(ctx);
+}
+
 async function closeAll(ctx) {
   for (let i = 0; i < 8; i++) {
+    await sweep(ctx);
     const d = await ctx.screen.read("dialog");
     if (!d) return;
     if (d.locked === "1") { await tap(ctx, "dialog-action", { kind: "primary" }); await wait(ctx, 200); await answerDice(ctx); continue; }
@@ -199,6 +266,7 @@ async function rollAndFinish(ctx, { spend = false } = {}) {
   await ctx.verify(p, Number(r.roll) >= 100 ? "hundred-fails" : "quality-bands", Number(r.roll) >= 100 ? v.hundred : v.quality);
   const d = await ctx.screen.read("damage");
   if (d) await ctx.verify(p, "wound-rank", ref.damage(d));
+  await sweep(ctx);
   let res = r;
   if (spend && Number(r.quality) > 1 && (await ctx.screen.has("hero-spend"))) {
     await tap(ctx, "hero-spend"); T.taps.push("Spend 1 → improve"); await wait(ctx, 150);
@@ -213,6 +281,7 @@ async function done(ctx, r) {
   if (!r) { await closeAll(ctx); return; }
   const p = ctx.bots[0];
   const before = Number(r.hero);
+  await sweep(ctx);
   await tap(ctx, "roll-done"); T.taps.push("Done");
   await wait(ctx, 300);
   const a = await F.agent(ctx);
@@ -223,6 +292,37 @@ async function done(ctx, r) {
 const Q = ref.QNAME;
 const WN = { none: "no wound", stun: "Stun", light: "Light Wound", medium: "Medium Wound", heavy: "Heavy Wound", incap: "Incapacitated", killed: "Killed" };
 const qn = (r) => (r ? Q[r.quality] : "—");
+
+/** Take a hit on the open dossier: the hit dialog, armour, a shrug-off, Hero Points, then it lands. */
+async function takeHit(ctx, { quality, dr, kind, targeted = false, armour = "None", shrug = null, spend = 0 }) {
+  const p = ctx.bots[0];
+  const a = await dossier(ctx);
+  T.hit = { kind, str: a.str };
+  await press(ctx, "From a hit");
+  await press(ctx, Q[quality] + " (");
+  await press(ctx, dr, { exact: true });
+  await press(ctx, { firearm: "Firearm", cutting: "Blade or point", blunt: "Blunt weapon", bare: "Bare hands" }[kind], { exact: true });
+  if (targeted) { await ctx.page.evaluate(() => { const l = [...document.querySelectorAll(".modal label")].find((x) => /Targeted Blow/.test(x.textContent)); if (l) l.querySelector("input").click(); }); T.taps.push("Targeted Blow / Specific Fire"); await wait(ctx, 150); }
+  await press(ctx, armour, { exact: true });
+  const h = await ctx.screen.read("hit-setup");
+  if (h) await ctx.verify(p, "armour", ref.armour(h));
+  await tap(ctx, "hit-go"); T.taps.push("Take the hit"); await wait(ctx, 300);
+  if (shrug !== null) {
+    await press(ctx, "Roll Strength");
+    await wait(ctx, 500);
+    const r = await ctx.screen.read("roll-result");
+    if (r) { T.dice.push(`Strength d100 ${r.roll} against Success Chance ${r.sc}`); await done(ctx, r); }
+  }
+  if (await ctx.screen.has("prompt-input")) {
+    await ctx.screen.type("prompt-input", String(spend)); T.taps.push(`spend ${spend} Hero Point(s)`);
+    await press(ctx, "Spend", { exact: true });
+    await wait(ctx, 400);
+  }
+  await answerDice(ctx);
+  const w = await ctx.screen.read("wound-applied");
+  await sweep(ctx);
+  return { h, w };
+}
 
 /* ---------------------------------------------------------------- the beat */
 
@@ -288,13 +388,13 @@ async function play(ctx) {
 
   await act("characteristics", async () => {
     await press(ctx, "Next", { exact: true });
-    for (const [k, n] of [["dex", 3], ["per", 3], ["int", 2], ["wil", 1]]) for (let i = 0; i < n; i++) { await tap(ctx, "wiz-up", { key: k }); await wait(ctx, 80); }
-    T.taps.push("DEX +3, PER +3, INT +2, WIL +1");
+    for (const [k, n] of [["str", 9], ["dex", 3], ["per", 3]]) for (let i = 0; i < n; i++) { await tap(ctx, "wiz-up", { key: k }); await wait(ctx, 80); }
+    T.taps.push("STR +9, DEX +3, PER +3");
     const b = await ctx.screen.read("wiz-budget");
     const cost = { 5: 0, 6: 10, 7: 20, 8: 30, 9: 40, 10: 50, 11: 60, 12: 80, 13: 100, 14: 120, 15: 140 };
-    const want = cost[8] + cost[8] + cost[7] + cost[6];
-    await ctx.verify(p, "creation", Number(b.attributes) === want ? [] : [{ message: `Characteristics DEX 8, PER 8, INT 7, WIL 6 cost ${b.attributes}; the table gives ${want}` }]);
-    await step(ctx, { title: "Characteristics", story: `Everything starts at 5. DEX and PER to 8, INT to 7, WIL to 6: ${b.attributes} Creation Points, ${b.remaining} left.`,
+    const want = cost[14] + cost[8] + cost[8];
+    await ctx.verify(p, "creation", Number(b.attributes) === want ? [] : [{ message: `Characteristics STR 14, DEX 8, PER 8 cost ${b.attributes}; the table gives ${want}` }]);
+    await step(ctx, { title: "Characteristics", story: `Everything starts at 5. Strength to 14 — strong enough to shrug off a blow — and DEX and PER to 8: ${b.attributes} Creation Points, ${b.remaining} left.`,
       rule: "Point-buy: 6 = 10, 7 = 20, 8 = 30 … 12 = 80, 13 = 100, 14 = 120, 15 = 140 Creation Points.", cite: "Core Ch.2 (§3.4)", covers: ["fn:wizard-characteristics", "rule:creation"] });
   });
 
@@ -393,8 +493,17 @@ async function play(ctx) {
     await go(ctx, "gear");
     await step(ctx, { title: "Gear: what he carries", story: "Three drawers. Carried shows the Walther P99, cash and carried weight against his Carrying Capacity.",
       rule: "Carrying Capacity by Strength (STR 9: 101–150 lbs), held for Willpower minutes before exhaustion at −3 DF.", cite: "Core Ch.2 (§3.16)", covers: ["fn:gear", "rule:encumbrance"] });
+    const carry = await ctx.screen.read("carry");
+    if (carry) await ctx.verify(p, "encumbrance", ref.encumbrance(carry));
     await press(ctx, "Armoury");
     await press(ctx, "Walther PPK");
+    await closeAll(ctx);
+    await type(ctx, "Level 2", "Search weapons");
+    await wait(ctx, 200);
+    await press(ctx, "Level 2 Body Armor");
+    await press(ctx, "Add to dossier");
+    await step(ctx, { title: "Body armour from the Armoury", story: "He draws a Level 2 vest: three Damage Rank steps off a firearm, two off a blade, one off a blunt blow — and nothing at all against a Targeted Blow or Specific Fire.",
+      rule: "Body armour reduces the incoming Damage Rank before the wound is read; a successful Targeted Blow or Specific Fire ignores it.", cite: "Core Ch.8, Body Armour (§3.10)", covers: ["fn:body-armour", "rule:armour"] });
     await closeAll(ctx);
     await press(ctx, "Build one");
     for (let i = 0; i < 4; i++) { const opts = await ctx.screen.all("option"); if (!opts.length) break; await tap(ctx, "option", { key: opts[0].key }); T.taps.push("part: " + opts[0].label); await wait(ctx, 150); }
@@ -511,7 +620,7 @@ async function play(ctx) {
     await step(ctx, { title: "An Exceptional Yes", story: `With physical dice — a 02 — the answer lands in the bottom fifth of the Yes range. ${await fateLine(ctx)}`, rule: "Exceptional Yes: the lowest fifth of the Yes range.", cite: "Mythic GME (S2)", covers: ["fn:manual-dice", "fn:fate-exceptional", "rule:fate-answer"] });
     await closeAll(ctx);
     await beat(ctx);
-    T.queue = [[/Fate d100/, 44]];
+    T.queue = [[/Fate d100/, 44], [/Event Focus/, 23]];
     await tap(ctx, "mission-go"); await wait(ctx, 200);
     await press(ctx, "Ask the oracle");
     await ctx.screen.type("fate-question", "Is there a second way out of the café?");
@@ -578,18 +687,16 @@ async function play(ctx) {
       ["First impression", "A Reaction roll for a stranger, with the circumstances that shift it.", "rule:cross-reference", "Core Ch.9, Reactions (T31)", async () => { await press(ctx, "Appropriately dressed"); }],
       ["Take damage", "A wound taken outside a fight, through the accumulation table.", "rule:wound-accumulation", "Core Ch.7 (§3.10)", null],
     ];
+    await setManualDiceQuiet(ctx, true, [[/^Enter your d100 result/, 1], [/^Enter your d100 result/, 12]]);
     for (const [label, story, rule, cite, setup] of moves) {
       await go(ctx, "mission");
       await tap(ctx, "mission-go"); await wait(ctx, 200);
       await press(ctx, "Other moves");
       await press(ctx, label);
       if (label === "Take damage") {
-        const before = (await F.agent(ctx)).wound;
-        await press(ctx, "Light Wound");
-        await wait(ctx, 400);
-        const after = (await F.agent(ctx)).wound;
-        await ctx.verify(p, "wound-accumulation", ref.accumulation({ was: before, incoming: "light", after }));
-        await step(ctx, { title: "Take damage", story: `A bullet graze: a Light Wound. He was ${WN[before]}, he is now ${WN[after]}; the standing −1 Difficulty Factor applies to every roll until it heals.`, rule: "Wounds add up on the accumulation table; Light Wound −1 DF standing, Pain Resistance DF 7 Willpower each round.", cite: "Core Ch.7 (§3.9, §3.10)", covers: ["fn:move-damage", "rule:wound-accumulation", "rule:pain-resistance"] });
+        const { h, w } = await takeHit(ctx, { quality: 3, dr: "F", kind: "firearm", armour: "Level 2 Body Armor", spend: 0 });
+        await step(ctx, { title: "Take a hit: the armour works", story: `A guard's pistol, Damage Rank F, on a Good. The vest takes ${h && h.steps} steps off — Damage Rank ${h && h.reduced} — so it lands as a ${WN[h && h.wound]} rather than a Medium. He keeps his Hero Points. Now ${WN[w && w.after]}: −1 Difficulty Factor standing, and Pain Resistance at DF ${w && w.paindf} Willpower each round.`,
+          rule: "Armour first, then the Wound Rank Table; Hero Points take a wound down one rank each; wounds add up on the accumulation table; Light Wound −1 DF, Pain Resistance DF 7 Willpower.", cite: "Core Ch.7–8 (§3.9, §3.10, §3.3)", covers: ["fn:move-damage", "fn:take-hit", "rule:armour", "rule:hero-spends", "rule:wound-accumulation", "rule:pain-resistance"] });
         await closeAll(ctx);
         continue;
       }
@@ -598,11 +705,13 @@ async function play(ctx) {
       await wait(ctx, 600);
       const r = await ctx.screen.read("roll-result");
       if (r) T.dice.push(`d100 ${r.roll} against Success Chance ${r.sc}`);
+      await sweep(ctx);
       const out = await ctx.page.evaluate(() => (document.querySelector(".modal:last-child .modal-body") || document.querySelector(".modal .modal-body") || {}).innerText || "").catch(() => "");
       await step(ctx, { title: label, story: `${story} ${out.replace(/\s+/g, " ").slice(0, 160)}`, rule: story, cite, covers: ["fn:move-" + label.toLowerCase().replace(/\s+/g, "-"), rule] });
       if (r) await done(ctx, r);
       await closeAll(ctx);
     }
+    await setManualDiceQuiet(ctx, false);
   });
 
   await act("standing penalty", async () => {
@@ -657,6 +766,8 @@ async function play(ctx) {
       await wait(ctx, 600);
       const r = await ctx.screen.read("roll-result");
       if (r) T.dice.push(`d100 ${r.roll} against Success Chance ${r.sc}`);
+      if (label === "Seduce" || label === "Gamble") await finishChain(ctx);
+      else await sweep(ctx);
       const out = await ctx.page.evaluate(() => [...document.querySelectorAll(".modal .modal-body")].map((e) => e.innerText).join(" ")).catch(() => "");
       await step(ctx, { title: label, story: `${story} ${out.replace(/\s+/g, " ").slice(0, 160)}`, rule: story, cite, covers: ["fn:move-" + label.toLowerCase().replace(/[^a-z]+/g, "-"), rule] });
       await closeAll(ctx);
@@ -667,8 +778,12 @@ async function play(ctx) {
     await press(ctx, "Other moves"); await press(ctx, "More moves", { need: false }); await press(ctx, "Tail someone");
     await press(ctx, "Driving");
     const r = await rollAndFinish(ctx);
-    await step(ctx, { title: "Tail someone", story: `He tails the courier by car at Difficulty Factor 5: ${qn(r)}. The courier may spot him with Sixth Sense at a Difficulty Factor of twice his Quality — the app offers that check.`, rule: "Tailing: movement skill at DF 5; the target's Sixth Sense at DF = twice the Quality.", cite: "Core Ch.8 (§3.2, T84)", covers: ["fn:move-tail", "rule:opposed-procedures"] });
     await done(ctx, r);
+    await press(ctx, "Roll", { exact: true, need: false });
+    await wait(ctx, 500);
+    const o = await ctx.screen.read("opposed");
+    await sweep(ctx);
+    await step(ctx, { title: "Tail someone", story: `He tails the courier by car at Difficulty Factor 5: ${qn(r)}. The courier's Sixth Sense — the GM's roll, made by the app — goes at twice his Quality: Difficulty Factor ${o && o.df}.`, rule: "Tailing: movement skill at DF 5; the target's Sixth Sense at DF = twice the Quality (10 on a failure).", cite: "Core Ch.8 (§3.2, T84)", covers: ["fn:move-tail", "rule:opposed-procedures"] });
     await closeAll(ctx);
     await beat(ctx);
   });
@@ -790,7 +905,36 @@ async function play(ctx) {
     await tap(ctx, "encounter-add"); await wait(ctx, 200);
     await press(ctx, "Party member", { need: false });
     await closeAll(ctx);
-    await step(ctx, { title: "OSIRIS, an animal, and the party", story: "Losang Tenzin, the King of Whispers, and a guard dog join; Party member could seat another agent on this phone. Tokens sit on felt lanes by Speed.", rule: "NPCs from the stereotype tables; the seven OSIRIS antagonists and five animals are printed stat blocks.", cite: "Core Ch.10–11 (§3.18)", covers: ["fn:encounter-add", "fn:party-member", "rule:npc-generation", "rule:initiative-order"] });
+    await sweep(ctx);
+    await step(ctx, { title: "OSIRIS, an animal, and the party", story: "Losang Tenzin, the King of Whispers, and a guard dog join; Party member could seat another agent on this phone. Tokens sit on felt lanes by Speed, and the cards below run slowest-first while declaring.", rule: "Declaration slowest-first, Action fastest-first; the order is fixed for the encounter and ties are broken by d100, low declaring first. The seven OSIRIS antagonists and five animals are printed stat blocks.", cite: "Core Ch.7, Ch.10–11 (§3.17, §3.18)", covers: ["fn:encounter-add", "fn:party-member", "rule:initiative-order"] });
+    for (const cb of (await ctx.screen.all("combatant")).filter((c) => !c.pc)) {
+      await tap(ctx, "combatant", { id: cb.id });
+      if (await press(ctx, "Stat block", { need: false })) {
+        await wait(ctx, 250);
+        const n = await ctx.screen.read("npc");
+        if (n) {
+          await sweep(ctx);
+          await step(ctx, { title: "The opponent's stat block, against the tables", story: `${cb.name} was generated as a ${n.rank === "special" ? "Villain" : n.rank} Primary Opponent: characteristic row ${n.row} on the d10, the rank's +4 on each, ${n.points} Villain Points from 9 + d10 ${n.pointsroll} − 5, and Reputation ${n.rep} from four d10s.`,
+            rule: "NPCs roll a d10 row on their stereotype's characteristic table, add the rank modifier, then roll Hero or Villain Points and Reputation by rank (Villain: 9 + (1d10 − 5) points, 136 + (4d10 − 10) Reputation).", cite: "Core Ch.12 (§3.18, T52–T54)", covers: ["fn:stat-block", "rule:npc-generation"] });
+          await closeAll(ctx);
+          break;
+        }
+      }
+      await closeAll(ctx);
+    }
+  });
+
+  await act("hit on the agent", async () => {
+    await setManualDiceQuiet(ctx, true, [[/Scar d100/, 7], [/Scar location/, 6]]);
+    await go(ctx, "mission");
+    await tap(ctx, "mission-go"); await wait(ctx, 200);
+    await press(ctx, "Other moves");
+    await press(ctx, "Take damage");
+    const { h, w } = await takeHit(ctx, { quality: 2, dr: "F", kind: "firearm", targeted: true, armour: "Level 2 Body Armor", spend: 3 });
+    await step(ctx, { title: "Specific Fire: Hero Points and a scar", story: `The opponent fires first — Specific Fire, a Great at Damage Rank F. Aimed fire goes round the vest and adds two Wound Ranks: ${h && h.wound === "killed" ? "it would kill him outright" : "a " + WN[h && h.wound]}. He spends three Hero Points, one per rank, to take it down to a ${WN[w && w.incoming]}; on top of the Light he already carries that is ${WN[w && w.after]}. A heavy wound scars 15 per cent of the time: the d100 is ${w && w.scarroll}, so he is scarred — ${w && w.loc}, +20 Reputation.`,
+      rule: "Targeted Blows and Specific Fire ignore armour and add +2 Wound Ranks; Hero Points reduce an incoming wound one rank each; scar chance Medium 5%, Heavy 15%, Incapacitated 25%, location on d100, +20 Reputation per visible scar; Heavy Wound Pain Resistance DF 3.", cite: "Core Ch.2, Ch.7 (§3.3, §3.9, §3.10)", covers: ["fn:take-hit", "rule:armour", "rule:hero-spends", "rule:scars", "rule:wound-accumulation", "rule:pain-resistance"] });
+    await setManualDiceQuiet(ctx, false);
+    await closeAll(ctx);
   });
 
   await act("attack", async () => {
@@ -804,6 +948,7 @@ async function play(ctx) {
     await press(ctx, "Specific Fire");
     await press(ctx, "Close ", { need: false });
     const setup = await ctx.screen.read("attack-setup");
+    if (setup) await ctx.verify(p, "damage-rank-shifts", ref.damageRankShifts(setup));
     await step(ctx, { title: "Fire Combat options", story: `Specific Fire at close range: −2 DF for the aimed shot, +1 DF and +1 Damage Rank for the range, and +2 Wound Ranks on a hit. Effective Damage Rank ${setup && setup.dr}.`,
       rule: "Fire Combat modifiers (range, aim, specific fire); close range +1 Damage Rank, long −1; Specific Fire +2 Wound Ranks.", cite: "Core Ch.7–8 (§3.10, A20)", covers: ["fn:attack-options", "rule:damage-rank-shifts"] });
     await press(ctx, "Attack", { exact: true });
@@ -829,6 +974,7 @@ async function play(ctx) {
     await press(ctx, "Unarmed");
     await press(ctx, "Kick");
     const setup = await ctx.screen.read("attack-setup");
+    if (setup) await ctx.verify(p, "damage-rank-shifts", ref.damageRankShifts(setup));
     await press(ctx, "Attack", { exact: true });
     await wait(ctx, 600);
     const r = await rollAndFinish(ctx);
@@ -838,15 +984,44 @@ async function play(ctx) {
     await done(ctx, r);
   });
 
+  await act("misfire", async () => {
+    for (const [roll, title] of [[98, "A misfire"], [100, "A 100 in Fire Combat"]]) {
+      await setManualDiceQuiet(ctx, true, [[/^Enter your d100 result/, roll]]);
+      await go(ctx, "combat");
+      const t = (await ctx.screen.all("combatant")).filter((c) => !c.pc)[0];
+      await tap(ctx, "combatant", { id: t.id });
+      await press(ctx, "Attack this");
+      await press(ctx, "Walther P99");
+      await press(ctx, "Long ", { need: false });
+      await ctx.page.evaluate(() => { for (const l of document.querySelectorAll(".modal label")) if (/Silencer|Hollow point/.test(l.textContent)) l.querySelector("input").click(); });
+      T.taps.push("Silencer fitted", "Hollow point ammunition");
+      await wait(ctx, 150);
+      const setup = await ctx.screen.read("attack-setup");
+      if (setup) await ctx.verify(p, "damage-rank-shifts", ref.damageRankShifts(setup));
+      await press(ctx, "Attack", { exact: true });
+      await wait(ctx, 600);
+      const r = await rollAndFinish(ctx);
+      const d = await ctx.screen.read("damage");
+      await step(ctx, roll === 98
+        ? { title, story: `Long range with a silencer and hollow points: F −1 −1 +1 = Damage Rank ${setup && setup.dr}. The d100 is 98, inside the P99's Misfire range of 98–99: the pistol jams, and clearing it takes a DF 5 Fire Combat check next round.`, rule: "Long range −1 Damage Rank, silencer −1, hollow point +1; a roll in the weapon's Misfire range jams it.", cite: "Core Ch.7–8 (§3.1, §3.10)", covers: ["fn:misfire", "rule:misfire", "rule:damage-rank-shifts"] }
+        : { title, story: `A 100 always fails — and in Fire Combat it also wrecks the weapon, which now needs repair. ${d && d.wrecked === "1" ? "The app says so." : ""}`, rule: "A d100 of 100 in Fire Combat ruins the weapon until repaired.", cite: "Core Ch.7 (§3.1)", covers: ["rule:misfire", "rule:hundred-fails"] });
+      await done(ctx, r);
+      await setManualDiceQuiet(ctx, false);
+      await closeAll(ctx);
+    }
+  });
+
   await act("rounds", async () => {
     await go(ctx, "combat");
     for (let i = 0; i < 2; i++) {
+      await sweep(ctx);
       const before = await ctx.screen.read("encounter-phase");
       await tap(ctx, "encounter-phase"); T.taps.push(before.phase === "declaration" ? "To Action" : "Next round"); await wait(ctx, 200);
       const after = await ctx.screen.read("encounter-phase");
       const want = before.phase === "declaration" ? { round: before.round, phase: "action" } : { round: String(Number(before.round) + 1), phase: "declaration" };
       await ctx.verify(p, "combat-round", after.round === want.round && after.phase === want.phase ? [] : [{ message: `Round ${before.round} ${before.phase} should go to ${want.round} ${want.phase}` }]);
     }
+    await sweep(ctx);
     await step(ctx, { title: "Declaration, Action, the next round", story: "Declaration runs slowest-first so the fastest declare last; Action runs fastest-first. The arrow on the table flips with the phase.", rule: "Two phases in opposite directions; order fixed for the encounter, ties by d100.", cite: "Core Ch.7 (§3.17)", covers: ["fn:rounds", "rule:combat-round"] });
   });
 
@@ -862,14 +1037,32 @@ async function play(ctx) {
     await step(ctx, { title: "A grenade", story: `A flashbang, thrown with Hand-to-Hand: range 10 feet per point of Strength, scatter by Quality with a d10 direction. ${out.replace(/\s+/g, " ").slice(0, 140)}`, rule: "Thrown weapons: Hand-to-Hand check; scatter by Quality and a d10 for direction; duds and early detonations.", cite: "Core Ch.8 (T27, T85, A16)", covers: ["fn:grenade", "rule:grenade"] });
     if (r) await done(ctx, r);
     await closeAll(ctx);
+    await setManualDiceQuiet(ctx, true, [[/^Enter your d100 result/, 5]]);
     await go(ctx, "combat");
     await press(ctx, "Chase manoeuvre");
     await press(ctx, "Follow/Escape");
     await press(ctx, "5", { exact: true });
     await press(ctx, "Roll manoeuvre");
     await wait(ctx, 600);
-    const out2 = await ctx.page.evaluate(() => [...document.querySelectorAll(".modal .modal-body")].map((e) => e.innerText).join(" ")).catch(() => "");
-    await step(ctx, { title: "A chase manoeuvre", story: `The opponent runs for a car. Follow/Escape, bidding Difficulty Factor 5: ${out2.replace(/\s+/g, " ").slice(0, 160)}`, rule: "Chases: bid a Difficulty Factor (lowest bidder chooses), Control DFs per manoeuvre, the Accident Table on a failed Control check, ranges Close to Distant.", cite: "Core Ch.8 (§3.13, T28–T30)", covers: ["fn:chase", "rule:chases"] });
+    let c = await ctx.screen.read("chase");
+    await sweep(ctx);
+    await step(ctx, { title: "A chase: Follow/Escape", story: `The opponent runs for a car. Follow/Escape, bidding Difficulty Factor 5: ${c && Q[c.quality]}, and the range moves ${c && c.steps} step(s).`, rule: "Chases: bid a Difficulty Factor (lowest bidder chooses who acts first); a Follow/Escape moves the range 4, 3, 2 or 1 steps by Quality; each manoeuvre has its own Control DF.", cite: "Core Ch.8 (§3.13, T28)", covers: ["fn:chase", "rule:chases"] });
+    await closeAll(ctx);
+    T.queue = [[/^Enter your d100 result/, 99], [/Control check 1/, 99]];
+    await press(ctx, "Chase manoeuvre");
+    await press(ctx, "Ram");
+    await press(ctx, "3", { exact: true });
+    await press(ctx, "Roll manoeuvre");
+    await wait(ctx, 600);
+    c = await ctx.screen.read("chase");
+    await sweep(ctx);
+    await press(ctx, "Roll 1 Control check");
+    await wait(ctx, 600);
+    const acc = await ctx.screen.read("accident");
+    await sweep(ctx);
+    await step(ctx, { title: "A failed Ram, and the Accident Table", story: `He tries to ram the car at a bid of 3 and fails; the Control check at DF ${c && c.controldf} fails too. The Accident Table for a Ram at bid 3 gives the vehicle a ${WN[acc && acc.vehicle]}; inside it he takes one rank less${acc && acc.seatbelt === "1" ? " and the seat belt one more" : ""}: ${WN[acc && acc.occupant]}.`,
+      rule: "A failed manoeuvre calls for a Control check at the manoeuvre's Control DF; a failed Control check reads the Accident Table by manoeuvre and bid. Occupants take one Wound Rank less than the vehicle; seat belts one more.", cite: "Core Ch.8, Accident Table (T29, A5)", covers: ["fn:accident", "rule:chases"] });
+    await setManualDiceQuiet(ctx, false);
     await closeAll(ctx);
   });
 
@@ -894,6 +1087,18 @@ async function play(ctx) {
     const before = (await F.agent(ctx)).wound;
     await press(ctx, "open the wound panel");
     await step(ctx, { title: "The wound panel", story: `He has a ${WN[before]}. The panel lists healing by the book: First Aid once per wound within the hour, natural healing a rank a week, hospital a rank per three days up to two.`, rule: "First Aid −1 rank once per wound within an hour; natural −1 per week; hospital −1 per three-day stay, max two ranks.", cite: "Core Ch.7 (§3.11)", covers: ["fn:wound-panel", "rule:healing"] });
+    if (await press(ctx, "Pain Resistance", { need: false })) {
+      await wait(ctx, 500);
+      const pr = await ctx.screen.read("roll-result");
+      if (pr) {
+        await ctx.verify(p, "pain-resistance", ref.painResistance({ wound: before, paindf: pr.startdf }));
+        await rollAndFinishRead(ctx, pr);
+        await step(ctx, { title: "Pain Resistance", story: `Every round with a ${WN[before]} he must master the pain first: Willpower at Difficulty Factor ${pr.startdf} — ${qn(pr)}.`, rule: "Pain Resistance: Light Wound DF 7, Medium DF 5, Heavy DF 3 Willpower, immediately and each Declaration Phase.", cite: "Core Ch.7 (§3.9)", covers: ["fn:pain", "rule:pain-resistance"] });
+        await done(ctx, pr);
+      }
+      await closeAll(ctx);
+      await press(ctx, "open the wound panel");
+    }
     await press(ctx, "First Aid");
     await press(ctx, "Roll First Aid");
     await wait(ctx, 500);
@@ -904,7 +1109,20 @@ async function play(ctx) {
     const order = ["none", "light", "medium", "heavy", "incap", "killed"]; // healing skips Stun (PB5)
     const want = r && Number(r.quality) < 5 ? order[Math.max(0, order.indexOf(before) - 1)] : before;
     await ctx.verify(p, "healing", after === want ? [] : [{ message: `First Aid ${r ? qn(r) : "unrolled"} on a ${before} wound should leave ${want}; the dossier says ${after}` }]);
-    await step(ctx, { title: "First Aid", story: `First Aid on the graze: ${WN[before]} → ${WN[after]}${r ? ` (${qn(r)})` : ""}.`, rule: "A successful First Aid check reduces the Wound Rank by one, once per wound.", cite: "Core Ch.7 (§3.11)", covers: ["fn:first-aid", "rule:healing"] });
+    await step(ctx, { title: "First Aid", story: `First Aid on the wound: ${WN[before]} → ${WN[after]}${r ? ` (${qn(r)})` : ""}. It cannot be tried again on this wound.`, rule: "A successful First Aid check reduces the Wound Rank by one, once per wound; healing never leaves a Stun behind.", cite: "Core Ch.7 (§3.11, PB5)", covers: ["fn:first-aid", "rule:healing"] });
+  });
+
+  await act("end session", async () => {
+    const b4 = await dossier(ctx);
+    await go(ctx, "combat");
+    await press(ctx, "Trackers & boundaries", { need: false });
+    await press(ctx, "End Session", { need: false });
+    await press(ctx, "End Session", { need: false });
+    await wait(ctx, 300);
+    const af = await dossier(ctx);
+    await ctx.verify(p, "lifecycle", b4 && b4.firstAid ? ref.lifecycle("session", b4, af, {}) : [{ message: "First Aid was not marked used before End Session, so the re-arm could not be checked" }]);
+    await step(ctx, { title: "End Session", story: `The book's session boundary clears exhaustion, resets rest and re-arms First Aid for new wounds — First Aid was spent, and now ${af && af.firstAid ? "is still spent" : "is available again"}.`, rule: "End Session: clear exhaustion, reset rest flags, re-arm First Aid.", cite: "Core Ch.6 (§3.12)", covers: ["fn:end-session", "rule:lifecycle"] });
+    await closeAll(ctx);
   });
 
   await act("end scene 3 and the journal", async () => {
@@ -945,8 +1163,11 @@ async function play(ctx) {
     // 500 base; Special Agent +500; success +500; role-playing as awarded.
     await ctx.verify(p, "advancement", shown === 500 + 500 + 500 + 250 ? [] : [{ message: `End Mission for a Special Agent's success with 250 role-playing shows ${shown} experience; the book gives 1750` }]);
     await step(ctx, { title: "Classified's End Mission", story: `Mythic hands over to the book: outcome Success, a role-playing award of 250, and the experience worked out in front of him — ${shown}.`, rule: "500 experience per mission: Rookie −125, Agent 0, Special Agent +500; success +500, partial 0, failure −375; role-playing −250 to +750.", cite: "Core Ch.6 (§3.15)", covers: ["fn:end-mission-bundle", "rule:advancement"] });
+    const b4 = await dossier(ctx);
     await press(ctx, "End Mission", { exact: true });
     await wait(ctx, 500);
+    const af = await dossier(ctx);
+    await ctx.verify(p, "lifecycle", ref.lifecycle("mission", b4, af, { rank: b4.rank, outcome: "success", roleplay: 250 }));
     const out = await ctx.page.evaluate(() => [...document.querySelectorAll(".modal .modal-body")].map((e) => e.innerText).join(" ")).catch(() => "");
     await step(ctx, { title: "The End Mission bundle", story: out.replace(/\s+/g, " ").slice(0, 260) || "Experience, a Hero Point and Reputation are awarded.", rule: "500 experience, modified by rank (Special Agent +500) and outcome (success +500); +1 Hero Point on success; +3 Reputation; the one-advance gate unlocks.", cite: "Core Ch.6 (§3.12, §3.15)", covers: ["fn:end-mission-bundle", "rule:lifecycle", "rule:advancement"] });
     await press(ctx, "Spend experience", { need: false });
@@ -980,15 +1201,6 @@ async function play(ctx) {
     await step(ctx, { title: "A raise, and the one-per-mission gate", story: `${pick.text.slice(0, 70)}: experience ${pick.xp} → ${xp1}. ${name} cannot rise again until the next mission.`, rule: "Skill rank costs 30 × the final rank; a characteristic 150 × the final value; no Skill or Characteristic rises more than 1 point per mission.", cite: "Core Ch.6 (§3.15, A10)", covers: ["fn:raise", "rule:advancement"] });
   });
 
-  await act("end session", async () => {
-    await go(ctx, "combat");
-    await press(ctx, "Trackers & boundaries", { need: false });
-    await press(ctx, "End Session", { need: false });
-    await press(ctx, "End Session", { need: false });
-    await step(ctx, { title: "End Session", story: "The book's session boundary clears exhaustion, resets rest and re-arms First Aid for new wounds, and lists exactly what changed.", rule: "End Session: clear exhaustion, reset rest flags, re-arm First Aid.", cite: "Core Ch.6 (§3.12)", covers: ["fn:end-session", "rule:lifecycle"] });
-    await closeAll(ctx);
-  });
-
   /* ================================================================ 8. mission 2 */
   section("8 · The next mission", "A closed mission stops offering scenes; the big button starts a new one, and the agent carries his experience, Hero Points and Reputation into it.");
 
@@ -1002,6 +1214,24 @@ async function play(ctx) {
     await closeAll(ctx);
     await go(ctx, "mission");
     await step(ctx, { title: "Mission two, scene one", story: "A new codename, a new city, the Chaos Factor back at 5 — and the same agent, a little better and a little more recognisable.", covers: ["fn:mission-2"] });
+  });
+
+  await act("a strong agent shrugs it off", async () => {
+    await go(ctx, "create");
+    await tap(ctx, "dossier-open", { name: ctx.mem.builtName }); T.taps.push(ctx.mem.builtName);
+    await wait(ctx, 400);
+    await setManualDiceQuiet(ctx, true, [[/Strength shrug-off/, 5], [/Stun Table/, 35]]);
+    await go(ctx, "sheet");
+    await press(ctx, "open the wound panel");
+    await press(ctx, "Take damage");
+    const { h, w } = await takeHit(ctx, { quality: 2, dr: "D", kind: "bare", armour: "None", shrug: true, spend: 0 });
+    await step(ctx, { title: "Strength 14: shrugging off a blow", story: `Back to ${ctx.mem.builtName}, built with Strength 14. A thug's fist lands for a Great at Damage Rank D — a ${WN[h && h.wound]}. Strength 14 against bare hands earns a DF 5 Strength check; it succeeds and takes two ranks off, leaving a ${WN[w && w.incoming]}. The Stun Table's d100 of ${w && w.stunroll} keeps her down for ${w && w.stunrounds} round(s) — a number the GM keeps to themselves.`,
+      rule: "Strength 14–15 reduces a Hand-to-Hand wound by two ranks on a DF 5 Strength check, from bare hands or blunt weapons only; a Stun lasts by the Stun Table (1–20 one round … 91–100 six).", cite: "Core Ch.7 (§3.10, §3.21)", covers: ["fn:shrug", "rule:strength-shrug", "rule:stun-table", "rule:armour"] });
+    await setManualDiceQuiet(ctx, false);
+    await closeAll(ctx);
+    await go(ctx, "create");
+    await tap(ctx, "dossier-open", { name: "Aidan Hunter" }); T.taps.push("Aidan Hunter");
+    await wait(ctx, 300);
   });
 
   /* ================================================================ 9. the files */
@@ -1070,6 +1300,7 @@ async function fateLine(ctx) {
 }
 
 async function eventStep(ctx, title) {
+  await sweep(ctx);
   const body = await ctx.page.evaluate(() => { const m = [...document.querySelectorAll(".modal")].pop(); return m ? m.innerText : ""; }).catch(() => "");
   await step(ctx, { title, story: body.replace(/\s+/g, " ").replace(/Re-roll the words.*$/, "").slice(0, 240),
     rule: "Random Event: the Event Focus table, then a word pair to colour it; a focus naming a thread or character draws from the lists.", cite: "Mythic GME, Event Focus table (T68)", covers: ["fn:random-event", "rule:event-focus"] });
@@ -1108,11 +1339,13 @@ const FUNCTIONS = {
   "token-sheet": "Token actions", "attack-options": "Attack options", attack: "Fire Combat attack", hth: "Hand-to-Hand", rounds: "Rounds and phases", grenade: "Grenade", chase: "Chase manoeuvre", tasks: "Progress tasks",
   "end-scene-r9": "End Scene (combat aid)", "wound-panel": "Wound panel", "first-aid": "First Aid", journal: "Journal", "journal-note": "Journal note", "copy-all": "Copy all", "case-file": "Case file",
   "end-mission": "End the mission", "end-mission-bundle": "End Mission bundle", advance: "Advancement", raise: "Raise", "end-session": "End Session", "mission-2": "A second mission", files: "Files hub",
-  "new-mission": "New mission", rules: "Rules library", glossary: "Glossary", training: "Training", "roll-log": "Roll log", settings: "Settings", theme: "Themes",
+  "new-mission": "New mission", "body-armour": "Body armour", "take-hit": "Take a hit", "stat-block": "NPC stat block", misfire: "Misfire and wreck",
+  accident: "Chase accident", pain: "Pain Resistance", shrug: "Strength shrug-off", rules: "Rules library", glossary: "Glossary", training: "Training", "roll-log": "Roll log", settings: "Settings", theme: "Themes",
 };
 
 function write(ctx) {
-  const rules = ctx.adapter.rules.map((r) => ({ id: r.id, rule: r.rule, cite: r.cite, status: r.status, used: T.covers.has("rule:" + r.id) }));
+  const rules = ctx.adapter.rules.map((r) => ({ id: r.id, rule: r.rule, cite: r.cite, status: r.status, why: r.why || (r.id === "sixth-sense" ? "Checked in the table modes (npm run bots:quick): a player at a table is never offered it. Solo has no GM, so it is offered apart as the GM's roll" : ""),
+    used: T.covers.has("rule:" + r.id), refereed: T.verified.has(r.id) }));
   const functions = Object.entries(FUNCTIONS).map(([id, name]) => ({ id, name, used: T.covers.has("fn:" + id) }));
   const out = { title: "Classified Player — a solo playthrough", agent: { built: ctx.mem.builtName, played: "Aidan Hunter" }, seed: ctx.seed, when: new Date().toISOString(),
     steps: T.steps, rules, functions };

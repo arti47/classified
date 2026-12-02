@@ -25,8 +25,8 @@ for (const x of data.steps) {
 const verdicts = steps.flatMap(s => s.verdicts || []);
 const failed = verdicts.filter(v => !v.ok);
 const fnUsed = data.functions.filter(f => f.used).length;
-const ruleState = r => r.status === "checked" && r.used ? "ref" : r.status === "manual" && r.used ? "man" : r.used ? "use" : "not";
-const RULE_LABEL = { ref: "Refereed", man: "Checked by eye", use: "Used, not refereed", not: "Not reached" };
+const ruleState = r => (r.refereed !== undefined ? r.refereed : r.status === "checked" && r.used) ? "ref" : r.status === "manual" ? "man" : r.used ? "use" : "not";
+const RULE_LABEL = { ref: "Refereed", man: "Manual", use: "Used, not refereed", not: "Not reached" };
 const ruleCount = k => data.rules.filter(r => ruleState(r) === k).length;
 const when = new Date(data.when);
 const dateText = when.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -127,7 +127,8 @@ cite{color:var(--muted);font-style:normal;font-size:14px}
 table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card)}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600}
-td.st{white-space:nowrap}
+td.st{min-width:9em}
+.why{font-weight:400;color:var(--muted);font-size:13px}
 .st.ref{color:var(--red);font-weight:600}
 .st.use{color:var(--olive);font-weight:600}
 .st.not{color:var(--muted)}
@@ -146,13 +147,13 @@ footer{color:var(--muted);font-size:14px}
   <div class="figs">
     <div class="fig"><b>${steps.length}</b><span>steps in ${sections.length} sections</span></div>
     <div class="fig"><b>${fnUsed}/${data.functions.length}</b><span>app functions used</span></div>
-    <div class="fig"><b>${ruleCount("ref")}/${data.rules.length}</b><span>rules refereed, ${ruleCount("man") + ruleCount("use")} more used</span></div>
+    <div class="fig"><b>${ruleCount("ref")}/${data.rules.length}</b><span>rules refereed against the book</span></div>
     <div class="fig"><b>${verdicts.length - failed.length}/${verdicts.length}</b><span>referee checks passed</span></div>
   </div>
   <div class="tally" aria-label="Coverage tally">
     <div><h4>App functions — one cell each</h4><div class="cells">${tally(data.functions, f => f.used ? "fn" : "")}</div></div>
     <div><h4>Rules in the bots' inventory — one cell each</h4><div class="cells">${tally(data.rules, ruleState)}</div>
-      <div class="key"><span><i style="background:var(--red);border-color:var(--red)"></i>Refereed</span><span><i style="border:2px solid var(--red)"></i>Checked by eye</span><span><i style="background:var(--olive);border-color:var(--olive)"></i>Used, not refereed</span><span><i></i>Not reached</span></div></div>
+      <div class="key"><span><i style="background:var(--red);border-color:var(--red)"></i>Refereed</span><span><i style="border:2px solid var(--red)"></i>Manual</span><span><i style="background:var(--olive);border-color:var(--olive)"></i>Used, not refereed</span><span><i></i>Not reached</span></div></div>
   </div>
   <ul class="toc">${sections.map((s, i) => `<li><a href="#sec-${i + 1}">${esc(s.title)}</a></li>`).join("")}<li><a href="#coverage">Checklist</a></li></ul>
 </div></header>
@@ -165,13 +166,13 @@ ${sections.map((s, i) => `<section class="band sec" id="sec-${i + 1}"><div class
 
 <section class="band sec" id="coverage"><div class="wrap">
   <h2>Coverage checklist</h2>
-  <p class="intro">Every function the tour was steered to use, and every rule in the bots' inventory with where it stands after this run. "Used, not refereed" means the procedure ran through the app but the referee has no independent re-working of it yet; "Not reached" rules need a situation this mission did not produce.</p>
+  <p class="intro">Every function the tour was steered to use, and every rule in the bots' inventory with where it stands after this run. "Refereed" means the bots worked the result out again from the book and compared it with the app. "Manual" rules have no number to re-work. "Not reached" rules need a situation a solo mission does not produce.</p>
   <h3>Functions</h3>
   <ul class="cols">${data.functions.map(f => `<li${f.used ? "" : ' class="no"'}>${esc(f.name)}</li>`).join("")}</ul>
   <h3>Rules</h3>
   <div class="scroll"><table class="stack">
     <thead><tr><th>Rule</th><th>Source</th><th>This run</th></tr></thead>
-    <tbody>${data.rules.map(r => `<tr><td>${esc(r.rule)}</td><td><cite>${esc(r.cite)}</cite></td><td class="st ${ruleState(r)}">${RULE_LABEL[ruleState(r)]}</td></tr>`).join("")}</tbody>
+    <tbody>${data.rules.map(r => `<tr><td>${esc(r.rule)}</td><td><cite>${esc(r.cite)}</cite></td><td class="st ${ruleState(r)}">${RULE_LABEL[ruleState(r)]}${ruleState(r) !== "ref" && r.why ? `<br><span class="why">${esc(r.why)}</span>` : ""}</td></tr>`).join("")}</tbody>
   </table></div>
 </div></section>
 

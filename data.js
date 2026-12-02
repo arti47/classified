@@ -469,6 +469,8 @@ export const XP_ADVANCE_GATE =
 /* ---------------------------------------------------------------- 12. COMBAT */
 
 export const DAMAGE_RANKS = ["A","B","C","D","E","F","G","H","I","J","K","L"];
+/* A Targeted Blow or Specific Fire that hits adds two Wound Ranks and ignores body armour [Ch.7] */
+export const SPECIFIC_FIRE_WOUND_BONUS = 2;
 
 /* Wound Rank Table: Success Quality x Damage Rank [Ch.7] */
 export const WOUND_RANK_TABLE = {

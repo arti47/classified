@@ -888,7 +888,9 @@ export function renderGear(host) {
   );
   drawers.carried.appendChild(moneyCard);
 
-  const loadCard = el("div", { class: "card" },
+  const loadCard = el("div", { class: "card", "data-bot": "carry", "data-bot-str": String(c.attributes.str),
+    "data-bot-wil": String(c.attributes.wil), "data-bot-carried": String(dv.carriedWeight), "data-bot-max": String(dv.carryMax),
+    "data-bot-range": dv.carryRange, "data-bot-over": dv.carriedWeight > dv.carryMax ? "1" : "0" },
     el("div", { class: "row" },
       el("div", { class: "grow" },
         el("div", { class: "field-label", text: "Carried weight" }),

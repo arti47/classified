@@ -118,6 +118,8 @@ export function unitTests(t) {
   t.eq(R.accumulateWound("incap", "medium"), "killed", "a Medium Wound on top of Incapacitation kills");
   t.eq(R.accumulateWound("none", "heavy"), "heavy", "a first wound stands alone");
   t.eq(R.accumulateWound("light", "stun"), "light", "a Stun never worsens an existing wound");
+  t.eq(R.accumulateWound("none", "stun"), "stun", "PB7: a Stun on an unhurt character stuns them");
+  t.eq(R.accumulateWound("stun", "stun"), "stun", "a second Stun leaves a Stun");
 
   t.eq(R.woundDFMod("light"), -1, "a Light Wound is -1 Difficulty Factor");
   t.eq(R.woundDFMod("medium"), -2, "a Medium Wound is -2 Difficulty Factor");
@@ -139,7 +141,8 @@ export function unitTests(t) {
   t.eq(R.shiftDamageRank("L", 3), "L", "Damage Rank cannot exceed L");
   t.eq(R.healWound("heavy", 1), "medium", "healing one rank from Heavy gives Medium");
   t.eq(R.healWound("light", 3), "none", "over-healing bottoms out at unhurt");
-  t.eq(R.healWound("killed", 5), "killed", "the dead do not heal");
+  t.eq(R.healWound("killed", 3), "medium", "PB6: three Hero Points take a lethal hit down to a Medium Wound");
+  t.eq(R.occupantWound("killed", { seatbelt: true }), "heavy", "PB6: a belted occupant of a destroyed car takes two ranks less, not death");
   t.eq(R.recoverWound("light", 1), "none", "PB5: First Aid on a Light Wound heals to unhurt, not Stun");
   t.eq(R.recoverWound("medium", 1), "light", "PB5: healing a Medium Wound gives Light");
   t.eq(R.recoverWound("heavy", 2), "light", "PB5: a two-rank hospital stay from Heavy gives Light");
