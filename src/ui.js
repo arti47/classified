@@ -209,7 +209,7 @@ export function chooseModal(title, items, opts = {}) {
 export function tileModal(title, sections, opts = {}) {
   return new Promise(resolve => {
     let settled = false;
-    const body = el("div", { class: "tile-picker" });
+    const body = fresh(el("div", { class: "tile-picker" }));
     const pick = key => { settled = true; resolve(key); m.close(); };
     const drawSection = (sec, host) => {
       if (sec.title) host.appendChild(el("div", { class: "tp-head" }, sec.icon ? icon(sec.icon) : null, el("span", { text: sec.title })));

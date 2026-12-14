@@ -9,7 +9,7 @@
  * Home is this screen only while there is no dossier. Once there is one, Home is the mission.
  */
 
-import { el, clear, art } from "./core.js";
+import { el, clear, art, fresh } from "./core.js";
 import * as Store from "./store.js";
 import { Settings, set as setSetting } from "./settings.js";
 import { PREGENS } from "../data-pregens.js";
@@ -95,7 +95,7 @@ function renderLook(host) {
 function renderMode(host) {
   host.appendChild(dots(3));
   host.appendChild(el("h1", { class: "ob-title", text: "How will you play?" }));
-  const grid = el("div", { class: "ob-modes" });
+  const grid = fresh(el("div", { class: "ob-modes" }));   // a double tap on Next must not pick a mode (PB15)
   grid.appendChild(modeTile("oracle", "Alone", "The app runs the world", () => begin(true), "solo"));
   grid.appendChild(modeTile("talk", "With a group", "A referee runs the world", () => begin(false), "table"));
   host.appendChild(grid);

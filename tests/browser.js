@@ -3798,6 +3798,27 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       at = await open();
       await page.mouse.click(at.x, at.y);
       t.eq(await page.evaluate(() => window.__closed), 1, "a mouse click is never held back");
+      // The same on a tile picker that opens under the finger (Make a move → the check list).
+      await page.evaluate(async () => { (await import("./src/ui.js")).closeAllModals(); });
+      const tAt = await page.evaluate(async () => {
+        const ui = await import("./src/ui.js");
+        window.__picked = null;
+        ui.tileModal("Pick", [{ items: [{ key: "a", label: "A" }] }]).then(k => { window.__picked = k; });
+        await new Promise(r => setTimeout(r, 30));
+        const r = document.querySelector(".tp-tile").getBoundingClientRect();
+        ui.closeAllModals();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+      await page.evaluate(() => { const d = document.createElement("div"); d.id = "cover"; d.style.cssText = "position:fixed;inset:0;z-index:99999"; document.body.appendChild(d); });
+      await page.touchscreen.tap(tAt.x, tAt.y);
+      await page.evaluate(async () => {
+        document.getElementById("cover").remove();
+        const ui = await import("./src/ui.js");
+        window.__picked = null;
+        ui.tileModal("Pick", [{ items: [{ key: "a", label: "A" }] }]).then(k => { window.__picked = k; });
+      });
+      await page.touchscreen.tap(tAt.x, tAt.y);
+      t.eq(await page.evaluate(() => window.__picked), null, "a double tap does not pick a tile in a picker that opened under the finger");
       await context.close();
     }
   } finally {
