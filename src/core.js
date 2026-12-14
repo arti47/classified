@@ -223,9 +223,19 @@ export function meter(fraction, kind = "") {
 
 /* ---------------------------------------------------------------- dice */
 
-export function d100() { return 1 + Math.floor(Math.random() * 100); }
-export function d10() { return 1 + Math.floor(Math.random() * 10); }
-export function die(sides) { return 1 + Math.floor(Math.random() * sides); }
+/* Every die the app rolls comes through die(). A test may queue the next results in
+ * window.__pbDice as [[sides, value], …] (the play bots' rules checks): a roll takes the first
+ * queued value for its number of sides. Empty — always, in play — it is Math.random as ever. */
+export function die(sides) {
+  const q = typeof window !== "undefined" && window.__pbDice;
+  if (q && q.length) {
+    const i = q.findIndex(e => e[0] === sides);
+    if (i >= 0) return q.splice(i, 1)[0][1];
+  }
+  return 1 + Math.floor(Math.random() * sides);
+}
+export function d100() { return die(100); }
+export function d10() { return die(10); }
 export function roll(count, sides) {
   let total = 0;
   for (let i = 0; i < count; i++) total += die(sides);

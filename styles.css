@@ -1941,3 +1941,18 @@ button.feed-card:focus-visible { outline: 3px solid var(--stamp); outline-offset
 .lt.beat-story { font: 400 16px/1.4 var(--display); white-space: pre-wrap; }
 .beat-link { text-align: left; color: inherit; }
 @media (max-width: 380px) { .beat-writer, .next-moves { margin-left: 0; } }
+
+/* UI-bot findings (play-bots 1.7.0). A: on the narrowest phones the DF ladder is two rows, so
+ * eleven buttons never overlap. B: a checkbox row keeps its box beside a label that wraps.
+ * C: the encounter's phase name may shrink and wrap, so its button stays inside the card. */
+.df-ladder.is-strip .df-step { min-width: 0; }
+@media (max-width: 360px) {
+  .df-ladder.is-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 5px; }
+}
+label.row:has(> input[type=checkbox]) { flex-wrap: nowrap; align-items: flex-start; }
+label.row:has(> input[type=checkbox]) > input { flex: none; margin-top: 3px; }
+label.row:has(> input[type=checkbox]) > span { min-width: 0; }
+.round-card .row { flex-wrap: nowrap; }
+.round-card .row > .grow { min-width: 0; }
+.round-card .phase-name { overflow-wrap: anywhere; }
+.round-card .row > .btn { flex: none; max-width: 45%; white-space: normal; }
