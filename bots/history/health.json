@@ -1,0 +1,14 @@
+[
+ {
+  "at": "2026-12-14",
+  "loadMs": 2122,
+  "fcp": 932,
+  "bytes": 297729,
+  "requests": 25,
+  "sessions": 20,
+  "msPerSession": 66603,
+  "heapMB": 3.8,
+  "storageKB": 120,
+  "fails": 0
+ }
+]
