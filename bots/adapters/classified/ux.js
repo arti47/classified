@@ -39,6 +39,7 @@ async function inScene(u) {
     if (!at || at === "What do you do?") break;
     if (at === "Test the scene") await u.type("[data-bot=scene-expect]", "I meet my contact at the café");
     await u.tap(at);
+    await u.wait(400);   // the button may take a beat to say "Opening…" on a slow load
   }
 }
 
@@ -117,6 +118,8 @@ module.exports = {
     { kind: "jargon", why: "DF and d100 are the rulebook's own words, printed beside the full name and defined in the glossary" },
     { kind: "small-target", screen: "check", why: "the Difficulty Factor ladder's buttons are 30×34, above WCAG 2.5.8's 24px minimum; the − / + stepper above it is full size" },
     { kind: "out-of-thumb", why: "the one control at the top is the keyboard's Skip to content link, which is where it belongs" },
+    { kind: "lost-place", why: "a reload, a turn of the phone or Back closes an open dialog; the saved game is kept (no lost-work finding) and the Mission's one button names the next step" },
+    { kind: "attention", screen: "Scene", why: "the scene test's d10 is drawn large on purpose (§4 Dice drawn): it is the result the dialog exists to show" },
     { kind: "reading-level", screen: "Wounds and Pain|rules", why: "the rules library is the rulebook's own procedures, paraphrased; the Glossary is the plain-words layer" },
   ],
 };
