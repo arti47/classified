@@ -9,10 +9,17 @@
     "serve": "node tests/serve.js",
     "bots": "play-bots run",
     "bots:quick": "play-bots run --quick",
-    "bots:tour": "play-bots run --modes tour --sessions 1 && node bots/tour-page.cjs"
+    "bots:tour": "play-bots run --modes tour --sessions 1 && node bots/tour-page.cjs",
+    "bots:ux": "play-bots ux",
+    "bots:ux:all": "play-bots ux --personas all",
+    "bots:explore": "play-bots explore",
+    "bots:health": "play-bots health",
+    "bots:rules": "play-bots rules",
+    "bots:ui": "play-bots ui",
+    "bots:trends": "play-bots trends"
   },
   "devDependencies": {
-    "playwright-core": "^1.47.0",
-    "play-bots": "github:arti47/play-bots#v1.2.0"
+    "play-bots": "github:arti47/play-bots#v1.7.0",
+    "playwright-core": "^1.47.0"
   }
 }

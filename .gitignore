@@ -8,3 +8,5 @@ test-results/
 # play-bots
 bots/reports/
 bots/.drive/
+# play-bots
+bots/.ux-drive/
