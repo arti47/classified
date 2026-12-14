@@ -18,26 +18,26 @@ async function recruited(u) {
   await u.tap("Alone");
 }
 
-/** Get a scene running: Brief me → Start scene 1 → Test the scene → the locked chain → Play. */
-async function inScene(u) {
-  await recruited(u);
-  // On a slow network the Mission draws late: wait for its button, as a person would.
-  for (let i = 0; i < 40; i++) {
-    if (await u.sees("What do you do?") || await u.sees("Brief me") || await u.sees("Start scene")) break;
+/** Wait, as a person would, until one of these is on screen (a slow first load takes seconds). */
+async function until(u, labels, tries = 40) {
+  for (let i = 0; i < tries; i++) {
+    for (const l of labels) if (await u.sees(l)) return l;
     await u.wait(250);
   }
-  if (!(await u.sees("What do you do?")) && !(await u.sees("Brief me")) && !(await u.sees("Start scene"))) await u.tap("Mission");
-  if (await u.sees("Brief me")) { await u.tap("Brief me"); await u.wait(500); }
-  if (await u.sees("Start scene")) { await u.tap("Start scene"); await u.wait(400); }
-  if (await u.sees("Test the scene")) {
-    await u.type("[data-bot=scene-expect]", "I meet my contact at the café");
-    await u.tap("Test the scene");
-  }
-  for (let i = 0; i < 4; i++) {
-    if (await u.sees("Play scene")) { await u.tap("Play scene"); break; }
-    if (await u.sees("Roll the adjustment")) { await u.tap("Roll the adjustment"); continue; }
-    if (await u.sees("Roll the interrupt")) { await u.tap("Roll the interrupt"); continue; }
-    break;
+  return null;
+}
+
+/** Get a scene running: Brief me → Start scene 1 → Test the scene → the locked chain → Play.
+ * The dialog's own step comes first in the list, so a button behind an open dialog is never it. */
+async function inScene(u) {
+  await recruited(u);
+  const step = ["Play scene", "Roll the adjustment", "Roll the interrupt", "Test the scene", "Start scene", "Brief me", "What do you do?"];
+  if (!(await until(u, step, 12))) await u.tap("Mission");
+  for (let i = 0; i < 8; i++) {
+    const at = await until(u, step);
+    if (!at || at === "What do you do?") break;
+    if (at === "Test the scene") await u.type("[data-bot=scene-expect]", "I meet my contact at the café");
+    await u.tap(at);
   }
 }
 

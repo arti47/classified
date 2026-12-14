@@ -341,3 +341,13 @@ export function preserveView(host, render) {
   if (open.size) host.querySelectorAll("details").forEach(d => { if (open.has(key(d))) d.open = true; });
   window.scrollTo(0, y);
 }
+
+/* A control that has just appeared where the player was tapping takes no touch for its first
+ * 0.4 s: a double tap's second tap otherwise lands on whatever replaced the first button (the
+ * result's Done where Roll was, a next move where Write it was — the UX bots' impatient tapper).
+ * Touch only, since that is where double taps happen; ui.js holds the listener. */
+export const GHOST_TAP_MS = 400;
+export function fresh(node) {
+  if (node && node.dataset) node.dataset.drawn = String(Math.round(performance.now()));
+  return node;
+}

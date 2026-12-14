@@ -3732,7 +3732,60 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
         t.ok(out.loading, "a screen still arriving says so (Opening the file…)");
         t.ok(out.same && out.hash === "#/home", "a screen that arrives after the player moved on is dropped, not drawn into the next one");
       }
+      // The big Mission button says it is working while a slow dialog loads (solo.js held back).
+      const soloCold = await page.evaluate(() => !performance.getEntriesByType("resource").some(e => e.name.includes("/src/solo.js")));
+      if (soloCold) {
+        held = "solo.js";
+        const busy = await page.evaluate(async () => {
+          const wait = ms => new Promise(r => setTimeout(r, ms));
+          const Store = await import("./src/store.js");
+          const settings = await import("./src/settings.js");
+          const router = await import("./src/router.js");
+          const c = Store.createCharacter("agent"); Store.setActive(c.id);
+          settings.set("solo", true);
+          Store.createAdventure({ name: "Untitled adventure", characterId: c.id });
+          router.navigate("mission"); await wait(500);
+          const b = document.querySelector(".mission-dock .big-go");
+          if (!b) return null;
+          b.click(); await wait(700);
+          const during = { text: b.textContent.trim(), busy: b.getAttribute("aria-busy") };
+          for (let i = 0; i < 40 && !document.querySelector(".modal"); i++) await wait(100);
+          return { during, after: b.textContent.trim(), modal: !!document.querySelector(".modal") };
+        });
+        t.ok(busy && /Opening/.test(busy.during.text) && busy.during.busy === "true", "a slow Brief me says it is working (Opening…, aria-busy)" + (busy ? ` (${busy.during.text})` : ""));
+        t.ok(busy && busy.modal && /Brief me/i.test(busy.after), "and reads Brief me again once its dialog is up");
+      }
       t.eq(errors.length, 0, "zero JavaScript errors on the slow load" + (errors.length ? `: ${errors[0]}` : ""));
+      await context.close();
+    }
+
+    // The ghost tap (UX bots' impatient tapper): a touch landing on a control drawn under 0.4 s
+    // ago is the second half of a double tap and is swallowed; a later touch, or a mouse, works.
+    {
+      t.group("Browser — double taps");
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce", serviceWorkers: "block" });
+      const page = await context.newPage();
+      await page.route("**/*", route => route.request().url().startsWith(baseURL) ? route.continue() : route.abort());
+      await page.goto(baseURL + "/index.html", { waitUntil: "load" });
+      await page.waitForSelector(".nav-btn", { timeout: 10000 });
+      const open = () => page.evaluate(async () => {
+        const ui = await import("./src/ui.js");
+        window.__closed = 0;
+        ui.modal({ title: "Test", body: "x", actions: [{ label: "Done", kind: "primary", onClick: () => { window.__closed++; } }] });
+        const r = document.querySelector(".modal-foot .btn").getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+      let at = await open();
+      await page.touchscreen.tap(at.x, at.y);
+      const ghost = await page.evaluate(() => ({ closed: window.__closed, open: !!document.querySelector(".modal") }));
+      await page.waitForTimeout(500);
+      await page.touchscreen.tap(at.x, at.y);
+      const later = await page.evaluate(() => ({ closed: window.__closed, open: !!document.querySelector(".modal") }));
+      t.ok(ghost.closed === 0 && ghost.open, "a touch on a dialog's button drawn under 0.4 s ago is swallowed");
+      t.ok(later.closed === 1 && !later.open, "a touch after 0.4 s presses it");
+      at = await open();
+      await page.mouse.click(at.x, at.y);
+      t.eq(await page.evaluate(() => window.__closed), 1, "a mouse click is never held back");
       await context.close();
     }
   } finally {

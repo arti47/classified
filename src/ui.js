@@ -1,6 +1,6 @@
 /* ui.js — themed modals, toasts, confirm/prompt. No native alert/confirm/prompt anywhere. */
 
-import { el, clear, $, icon } from "./core.js";
+import { el, clear, $, icon, fresh, GHOST_TAP_MS } from "./core.js";
 import { Settings } from "./settings.js";
 
 let openModals = [];
@@ -46,7 +46,7 @@ export function modal(opts = {}) {
 
   let footEl = null;
   if (opts.actions && opts.actions.length) {
-    footEl = el("div", { class: "modal-foot" });
+    footEl = fresh(el("div", { class: "modal-foot" }));
     for (const a of opts.actions) {
       // data-bot tags are for the play bots (bots/adapters/classified): invisible, and named by
       // what a control means, so a restyle never breaks them.
@@ -100,6 +100,7 @@ export function modal(opts = {}) {
     setActions(actions) {
       if (!footEl) { footEl = el("div", { class: "modal-foot" }); dialog.appendChild(footEl); }
       clear(footEl);
+      fresh(footEl);
       for (const a of actions) {
         footEl.appendChild(el("button", {
           class: "btn " + (a.kind || ""), type: "button",
@@ -304,4 +305,16 @@ export function landFeedback(strong = false) {
     osc.connect(gain).connect(audioCtx.destination);
     osc.start(t); osc.stop(t + 0.1);
   } catch { /* audio blocked */ }
+}
+
+// The ghost-tap guard (core.js fresh()): a touch that lands on a control drawn under 0.4 s ago
+// is the second half of a double tap, not a choice, and is swallowed.
+if (typeof document !== "undefined") {
+  let lastPointer = "mouse";
+  document.addEventListener("pointerdown", e => { lastPointer = e.pointerType || "mouse"; }, true);
+  document.addEventListener("click", e => {
+    if (lastPointer !== "touch") return;
+    const g = e.target && e.target.closest && e.target.closest("[data-drawn]");
+    if (g && performance.now() - Number(g.dataset.drawn) < GHOST_TAP_MS) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
 }

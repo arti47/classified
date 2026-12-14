@@ -11,7 +11,7 @@
  * Solo mode reads the adventure's journal; table mode reads this dossier's rolls.
  */
 
-import { el, clear, art, icon, fmtDate, announce } from "./core.js";
+import { el, clear, art, icon, fmtDate, announce, fresh } from "./core.js";
 import { modal, showToast, chooseModal } from "./ui.js";
 import * as Store from "./store.js";
 import { Settings } from "./settings.js";
@@ -338,10 +338,10 @@ function nextMoveRow(j) {
     end: () => withSolo(m => m.endScene(Store.activeAdventure())),
     hurt: () => c && withRoller(m => m.openTakeDamage(c))
   };
-  return el("div", { class: "next-moves", role: "group", "aria-label": "What next?" },
+  return fresh(el("div", { class: "next-moves", role: "group", "aria-label": "What next?" },
     el("span", { class: "nm-k", text: "Next" }),
     ...moves.filter(mv => go[mv.verb]).map(mv => el("button", { class: "nm-btn", type: "button",
-      dataset: { verb: mv.verb }, "data-bot": "next-move", "data-bot-verb": mv.verb, onclick: go[mv.verb] }, mv.label)));
+      dataset: { verb: mv.verb }, "data-bot": "next-move", "data-bot-verb": mv.verb, onclick: go[mv.verb] }, mv.label))));
 }
 
 /* A Fate answer lands as a stamp: the engine writes it as the end of the line. */
@@ -437,7 +437,20 @@ function once(go) {
   return async (e) => {
     if (busy) return;
     busy = true;
-    try { await go(e); } finally { setTimeout(() => { busy = false; }, 400); }
+    // On a slow first load the dialog's code can take seconds to arrive: after a beat the button
+    // says it is working, so the player does not tap it again and again (UX bots, bad network).
+    const btn = e && e.currentTarget, span = btn && btn.querySelector("span:not(.ico)");
+    const was = span ? span.textContent : "";
+    const slow = setTimeout(() => {
+      if (!btn) return;
+      btn.setAttribute("aria-busy", "true");
+      if (span) span.textContent = "Opening…";
+    }, 250);
+    try { await go(e); } finally {
+      clearTimeout(slow);
+      if (btn) { btn.removeAttribute("aria-busy"); if (span && span.textContent === "Opening…") span.textContent = was; }
+      setTimeout(() => { busy = false; }, 400);
+    }
   };
 }
 

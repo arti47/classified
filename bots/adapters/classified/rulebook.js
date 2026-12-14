@@ -73,7 +73,7 @@ async function sheetRoll(u, label, { df = null, done = true } = {}) {
 }
 
 /** Into a running solo scene, ready to ask Fate (Chaos Factor 5). */
-async function intoScene(u) {
+async function intoScene(u, { testRoll = null } = {}) {
   await nav(u, "mission");
   if ((await u.read("mission-go") || {}).phase === "none") { await u.tap("mission-go"); await wait(u, 400); }
   await u.tap("mission-go"); await wait(u, 700);          // Brief me
@@ -81,6 +81,7 @@ async function intoScene(u) {
   await nav(u, "mission");
   await u.tap("mission-go"); await wait(u, 600);          // Start scene 1: the slate
   await u.type("scene-expect", "Meet the contact").catch(() => {});
+  if (testRoll !== null) await u.dice([[10, testRoll]]);  // the scene test's d10, set (the UI pictures)
   await press(u, "Test the scene");
   await wait(u, 300);
   for (let i = 0; i < 4; i++) {                           // follow the locked chain to Play scene

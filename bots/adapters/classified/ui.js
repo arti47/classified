@@ -1,7 +1,10 @@
 /* UI checks (npx play-bots ui): every main screen, opened through the screen, as approved pictures,
    odd screens, longer text and consistency. setup() recruits Aidan Hunter once for solo play; its
    saved data is loaded before every screen (the first-run screens skip it). */
-const { press, closeAll, recruit, sheetRoll, intoScene, askFate } = require("./rulebook").helpers;
+const { press, closeAll, recruit, sheetRoll, intoScene: playScene, askFate } = require("./rulebook").helpers;
+// The pictures need the same scene every run: the scene test is set to 7, over Chaos Factor 5,
+// so the expected scene plays and no Random Event rolls words the screenshots would differ on.
+const intoScene = (u) => playScene(u, { testRoll: 7 });
 
 const OWNER = { sheet: "sheet", gear: "sheet", advance: "sheet", create: "sheet", mission: "mission", solo: "mission", combat: "mission",
   files: "files", rules: "files", play: "files", log: "files", settings: "files", gm: "gm" };
