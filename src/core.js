@@ -343,7 +343,7 @@ export function preserveView(host, render) {
 }
 
 /* A control that has just appeared where the player was tapping takes no touch for its first
- * 0.4 s: a double tap's second tap otherwise lands on whatever replaced the first button (the
+ * 0.4 s when the touch repeats the one before it on the same spot: a double tap's second tap otherwise lands on whatever replaced the first button (the
  * result's Done where Roll was, a next move where Write it was — the UX bots' impatient tapper).
  * Touch only, since that is where double taps happen; ui.js holds the listener. */
 export const GHOST_TAP_MS = 400;

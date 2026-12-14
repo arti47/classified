@@ -3775,7 +3775,14 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
         const r = document.querySelector(".modal-foot .btn").getBoundingClientRect();
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       });
+      // The double tap: the first touch lands on a blank cover, the dialog appears under the
+      // finger, and the second touch of the pair follows on the same spot.
       let at = await open();
+      await page.evaluate(async () => { (await import("./src/ui.js")).closeAllModals(); });
+      await page.evaluate(() => { const d = document.createElement("div"); d.id = "cover"; d.style.cssText = "position:fixed;inset:0;z-index:99999"; document.body.appendChild(d); });
+      await page.touchscreen.tap(at.x, at.y);
+      await page.evaluate(() => document.getElementById("cover").remove());
+      at = await open();
       await page.touchscreen.tap(at.x, at.y);
       const ghost = await page.evaluate(() => ({ closed: window.__closed, open: !!document.querySelector(".modal") }));
       await page.waitForTimeout(500);
@@ -3783,6 +3790,11 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       const later = await page.evaluate(() => ({ closed: window.__closed, open: !!document.querySelector(".modal") }));
       t.ok(ghost.closed === 0 && ghost.open, "a touch on a dialog's button drawn under 0.4 s ago is swallowed");
       t.ok(later.closed === 1 && !later.open, "a touch after 0.4 s presses it");
+      // A single quick touch on a dialog that has just opened, away from the last touch, counts.
+      await page.touchscreen.tap(20, 120); await page.waitForTimeout(500);
+      at = await open();
+      await page.touchscreen.tap(at.x, at.y);
+      t.eq(await page.evaluate(() => window.__closed), 1, "a first quick touch on a freshly opened dialog is a choice, not a ghost");
       at = await open();
       await page.mouse.click(at.x, at.y);
       t.eq(await page.evaluate(() => window.__closed), 1, "a mouse click is never held back");

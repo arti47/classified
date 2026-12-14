@@ -307,14 +307,20 @@ export function landFeedback(strong = false) {
   } catch { /* audio blocked */ }
 }
 
-// The ghost-tap guard (core.js fresh()): a touch that lands on a control drawn under 0.4 s ago
-// is the second half of a double tap, not a choice, and is swallowed.
+// The ghost-tap guard (core.js fresh()): a touch that lands on a control drawn under 0.4 s ago,
+// on the spot the previous touch hit under 0.4 s before, is the second half of a double tap,
+// not a choice, and is swallowed. A first tap on a dialog that has just opened is a choice.
 if (typeof document !== "undefined") {
-  let lastPointer = "mouse";
-  document.addEventListener("pointerdown", e => { lastPointer = e.pointerType || "mouse"; }, true);
+  let prev = null, cur = null;
+  document.addEventListener("pointerdown", e => {
+    prev = cur;
+    cur = { type: e.pointerType || "mouse", t: performance.now(), x: e.clientX, y: e.clientY };
+  }, true);
   document.addEventListener("click", e => {
-    if (lastPointer !== "touch") return;
+    if (!cur || cur.type !== "touch" || !prev || prev.type !== "touch") return;
     const g = e.target && e.target.closest && e.target.closest("[data-drawn]");
-    if (g && performance.now() - Number(g.dataset.drawn) < GHOST_TAP_MS) { e.stopImmediatePropagation(); e.preventDefault(); }
+    if (!g || performance.now() - Number(g.dataset.drawn) >= GHOST_TAP_MS) return;
+    const near = Math.hypot(cur.x - prev.x, cur.y - prev.y) < 48 && cur.t - prev.t < GHOST_TAP_MS;
+    if (near) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
 }

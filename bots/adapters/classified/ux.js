@@ -21,7 +21,8 @@ async function recruited(u) {
 /** Wait, as a person would, until one of these is on screen (a slow first load takes seconds). */
 async function until(u, labels, tries = 40) {
   for (let i = 0; i < tries; i++) {
-    for (const l of labels) if (await u.sees(l)) return l;
+    // "Opening…" is the big button saying its dialog is on the way: wait for it.
+    if (!(await u.sees("Opening…"))) for (const l of labels) if (await u.sees(l)) return l;
     await u.wait(250);
   }
   return null;
