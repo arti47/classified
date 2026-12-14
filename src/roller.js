@@ -1784,7 +1784,7 @@ export const GROUP_ICON = { Vehicle: "vehicle", Social: "social", Technical: "te
 export function openSkillPicker(character) {
   const sections = [{ title: "Characteristics", icon: "agent", compact: true,
     items: D.CHARACTERISTICS.map(c => ({ key: "attr:" + c.key, label: c.abbr, value: character.attributes[c.key],
-      aria: `${c.name} check, ${character.attributes[c.key]}` })) }];
+      aria: `${character.attributes[c.key]} ${c.abbr} — ${c.name} check` })) }];
   const groups = [...new Set(D.SKILLS.map(s => s.group))];
   for (const g of groups) {
     // Sixth Sense is rolled by the GM, never invoked by a player (§3.6): it is not one of the

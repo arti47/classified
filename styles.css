@@ -1956,3 +1956,5 @@ label.row:has(> input[type=checkbox]) > span { min-width: 0; }
 .round-card .row > .grow { min-width: 0; }
 .round-card .phase-name { overflow-wrap: anywhere; }
 .round-card .row > .btn { flex: none; max-width: 45%; white-space: normal; }
+/* A screen whose code is still arriving on a slow first load says so (router.js imp()). */
+.screen-loading { padding: 28px 16px; text-align: center; font-family: var(--mono); letter-spacing: .04em; }

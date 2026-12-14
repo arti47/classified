@@ -3669,9 +3669,70 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       t.ok(hit.menu.includes("contact"), "PB10: Contact is in the generator's menu");
       t.eq(hit.punkMin, 0, "PB8: a Punk's 1d10-4 Hero Points can come out at nothing, never below");
 
+      // Voice control (WCAG 2.5.3): every control's name holds the words it shows.
+      const voice = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const router = await import("./src/router.js");
+        router.navigate("sheet"); await wait(300);
+        const words = s => (s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
+        const bad = [];
+        for (const b of document.querySelectorAll("#appHeader [aria-label], #screen .ring-btn, .feed-card.is-beat")) {
+          const name = (b.getAttribute("aria-label") || b.textContent).toLowerCase();
+          const seen = words(b.innerText);
+          if (b.getAttribute("aria-label") && seen.some(w => !name.includes(w))) bad.push(b.innerText.trim().slice(0, 20) + " → " + name.slice(0, 40));
+        }
+        return bad;
+      });
+      t.deep(voice, [], "voice control: a control's spoken name holds the words it shows (header badge, characteristic dials)");
+
       t.eq(errors.length, 0, "zero JavaScript errors during the whole run" +
         (errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""));
 
+      await context.close();
+    }
+
+    // A slow first load (UX bots' bad-network player): a screen's code is held back, the player
+    // moves on, and the late arrival must not draw itself into the screen they moved to.
+    {
+      t.group("Browser — slow first load");
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", e => errors.push(String(e)));
+      let held = null;
+      await page.route("**/*", async route => {
+        const url = route.request().url();
+        if (!url.startsWith(baseURL)) return route.abort();
+        if (held && url.includes("/src/" + held)) await new Promise(r => setTimeout(r, 1500));
+        route.continue();
+      });
+      await page.goto(baseURL + "/index.html", { waitUntil: "load" });
+      await page.waitForSelector(".nav-btn", { timeout: 10000 });
+      await page.waitForTimeout(400);
+      // A route whose module the boot has not loaded, and one to move on to that is loaded.
+      const pickRoute = await page.evaluate(() => {
+        const loaded = performance.getEntriesByType("resource").map(e => e.name);
+        const routes = { gm: "gm.js", play: "help.js", create: "wizard.js", combat: "combat.js", rules: "screens.js", sheet: "sheet.js" };
+        const cold = Object.entries(routes).find(([, f]) => !loaded.some(n => n.includes("/src/" + f)));
+        return cold ? { route: cold[0], file: cold[1] } : null;
+      });
+      t.ok(pickRoute, "some screen's code is still to load on a fresh page" + (pickRoute ? ` (${pickRoute.file})` : ""));
+      if (pickRoute) {
+        held = pickRoute.file;
+        const out = await page.evaluate(async (r) => {
+          const wait = ms => new Promise(res => setTimeout(res, ms));
+          const router = await import("./src/router.js");
+          router.navigate(r); await wait(600);
+          const loading = !!document.querySelector("#screen .screen-loading");
+          router.navigate("home"); await wait(300);
+          const before = document.getElementById("screen").innerHTML;
+          await wait(2200);
+          return { loading, same: document.getElementById("screen").innerHTML === before, hash: location.hash };
+        }, pickRoute.route);
+        t.ok(out.loading, "a screen still arriving says so (Opening the file…)");
+        t.ok(out.same && out.hash === "#/home", "a screen that arrives after the player moved on is dropped, not drawn into the next one");
+      }
+      t.eq(errors.length, 0, "zero JavaScript errors on the slow load" + (errors.length ? `: ${errors[0]}` : ""));
       await context.close();
     }
   } finally {

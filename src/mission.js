@@ -372,7 +372,9 @@ function feedCard(ico, text, detail, ts, kind, stamp, opts = {}) {
   return opts.onWrite
     ? el("button", { class: "feed-card is-beat k-" + (kind || "note") + (opts.story ? " has-story" : ""), type: "button",
         "data-bot": "feed-card", "data-bot-kind": kind || "note", "data-bot-beat": "1", "data-bot-story": opts.story || "", "data-bot-line": text,
-        "aria-label": (opts.story ? "Edit what happened: " : "Write what happened: ") + line, onclick: opts.onWrite }, ...kids)
+        // Its name is what it shows, then what a tap does, so a voice user can say what they see
+        // (WCAG 2.5.3; the UX bots' voice player).
+        onclick: opts.onWrite }, ...kids, el("span", { class: "sr-only", text: opts.story ? " — edit what happened" : " — write what happened" }))
     : el("div", { class: "feed-card k-" + (kind || "note"), "data-bot": "feed-card", "data-bot-kind": kind || "note", "data-bot-beat": "0", "data-bot-line": text }, ...kids);
 }
 

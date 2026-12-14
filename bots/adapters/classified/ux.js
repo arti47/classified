@@ -6,6 +6,12 @@
 
 /** First launch: recruit the published Special Agent and play alone. Later: already done. */
 async function recruited(u) {
+  // On a slow network the first screen draws late: wait for it, as a person would.
+  for (let i = 0; i < 40; i++) {
+    if (await u.sees("Recruit Aidan")) break;
+    if (await u.sees("Brief me") || await u.sees("What do you do?") || await u.sees("Start scene")) return;
+    await u.wait(250);
+  }
   if (!(await u.sees("Recruit Aidan"))) return;
   await u.tap("Recruit Aidan");
   await u.tap("Next");
@@ -15,6 +21,11 @@ async function recruited(u) {
 /** Get a scene running: Brief me → Start scene 1 → Test the scene → the locked chain → Play. */
 async function inScene(u) {
   await recruited(u);
+  // On a slow network the Mission draws late: wait for its button, as a person would.
+  for (let i = 0; i < 40; i++) {
+    if (await u.sees("What do you do?") || await u.sees("Brief me") || await u.sees("Start scene")) break;
+    await u.wait(250);
+  }
   if (!(await u.sees("What do you do?")) && !(await u.sees("Brief me")) && !(await u.sees("Start scene"))) await u.tap("Mission");
   if (await u.sees("Brief me")) { await u.tap("Brief me"); await u.wait(500); }
   if (await u.sees("Start scene")) { await u.tap("Start scene"); await u.wait(400); }

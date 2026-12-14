@@ -82,8 +82,27 @@ function renderSubNav(route) {
 
 let current = "home";
 
+/* A screen's code arrives by dynamic import, which on a slow first load can take seconds. Two
+ * things follow (found by the UX bots' bad-network player): the wait says so, after a beat, and
+ * a screen that arrives after the player has moved on is dropped — before, it drew itself into
+ * the screen they had moved to (the Mission's Brief me on the Rules page). */
+let renderSeq = 0;
 function imp(path, fn) {
-  return import(path).then(fn).catch(err => {
+  const seq = ++renderSeq;
+  const host = document.getElementById("screen");
+  const wait = setTimeout(() => {
+    if (seq === renderSeq && host && !host.childElementCount)
+      host.appendChild(el("p", { class: "screen-loading small muted", role: "status", text: "Opening the file…" }));
+  }, 300);
+  return import(path).then(m => {
+    clearTimeout(wait);
+    if (seq !== renderSeq) return;                       // the player has moved on
+    const note = host && host.querySelector(":scope > .screen-loading");
+    if (note) note.remove();
+    return fn(m);
+  }).catch(err => {
+    clearTimeout(wait);
+    if (seq !== renderSeq) return;
     console.error("Route failed:", path, err);
     const host = document.getElementById("screen");
     clear(host);

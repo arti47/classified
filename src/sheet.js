@@ -35,7 +35,7 @@ export function renderAgentBadge() {
   if (!c) return;
   const wound = R.woundLevel(c.state.wound);
   const first = String(c.identity.name || "Agent").split(/\s+/)[0];
-  host.setAttribute("aria-label", `${c.identity.name || "Agent"} — ${wound.name}, ${c.state.heroPoints ?? 0} Hero Points. Open the dossier`);
+  host.setAttribute("aria-label", `${c.identity.name || "Agent"} — ${wound.name}, ${c.state.heroPoints ?? 0} HP (Hero Points). Open the dossier`);
   Object.assign(host.dataset, { bot: "agent", botId: c.id, botName: c.identity.name || "", botWound: wound.key, botHero: String(c.state.heroPoints ?? 0) });
   host.appendChild(portrait(c, "badge-pic"));
   host.appendChild(el("span", { class: "badge-name", text: first }));
@@ -584,7 +584,7 @@ export function renderSheet(host) {
     // Each characteristic as a dial filled to its share of 15 (U6) — a picture of the number
     // printed inside it. Tap to roll a straight check, as before.
     attrGrid.appendChild(el("button", {
-      class: "ring-btn", type: "button", "aria-label": `${ch.name} ${c.attributes[ch.key]} — roll a check`,
+      class: "ring-btn", type: "button", "aria-label": `${c.attributes[ch.key]} ${ch.abbr} — ${ch.name}, roll a check`,
       onclick: () => openRoll({ character: c, attrKey: ch.key })
     },
       ring(c.attributes[ch.key] / D.CHARACTERISTIC_MAX),
