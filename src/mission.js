@@ -428,8 +428,19 @@ function tableFeed(c) {
 
 /* ---------------------------------------------------------------- pieces */
 
+/* A second tap while the first is still opening its dialog is ignored: a double tap on Brief me
+ * used to roll two briefings, the second replacing the first mission (found by the UX bots). */
+function once(go) {
+  let busy = false;
+  return async (e) => {
+    if (busy) return;
+    busy = true;
+    try { await go(e); } finally { setTimeout(() => { busy = false; }, 400); }
+  };
+}
+
 function bigButton(label, ico, go, phase = "") {
-  return el("button", { class: "big-go", type: "button", onclick: go, "data-bot": "mission-go", "data-bot-phase": phase },
+  return el("button", { class: "big-go", type: "button", onclick: once(go), "data-bot": "mission-go", "data-bot-phase": phase },
     icon(ico), el("span", { text: label }));
 }
 
@@ -441,5 +452,5 @@ function emptyCard(artKey, title, action, go) {
   return el("div", { class: "empty" },
     el("div", { class: "big" }, art(artKey)),
     el("h2", { text: title }),
-    el("button", { class: "btn primary", type: "button", onclick: go, "data-bot": "mission-go", "data-bot-phase": "none" }, action));
+    el("button", { class: "btn primary", type: "button", onclick: once(go), "data-bot": "mission-go", "data-bot-phase": "none" }, action));
 }

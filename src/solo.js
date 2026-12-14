@@ -1353,7 +1353,14 @@ export async function askFate(adv, oddsKey, question) {
   const actions = res.event
     ? [{ label: "Roll the event", kind: "primary", close: false,
          onClick: api => { api.close(); rollRandomEvent(Store.activeAdventure()); } }]
-    : [{ label: "Done", kind: "primary" }];
+    : [{ label: "What happens? →", kind: "primary", bot: "fate-next", close: false,
+         // The answer's next step is the story beat it asks for on the Mission (§3.20.7), so the
+         // way out of the dialog says so and goes there (UX bots: a result with no way on).
+         onClick: api => {
+           api.close();
+           if (!/^#\/(mission)?$/.test(location.hash)) location.hash = "#/mission";
+           setTimeout(() => { const b = document.querySelector("[data-bot=beat-box]"); if (b) b.focus(); }, 350);
+         } }];
   if (leadOn) {
     actions.unshift({
       label: "Mark a clue", kind: "ghost", close: false,

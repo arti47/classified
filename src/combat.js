@@ -360,7 +360,7 @@ async function openAddCombatant(host) {
   }
 
   const stype = await chooseModal("Stereotype", NPC_STEREOTYPES
-    .filter(s => NPC_CHARACTERISTIC_TABLES[s.key])
+    .filter(s => NPC_CHARACTERISTIC_TABLES[s.usesTable || s.key])
     .map(s => ({ key: s.key, label: s.name, desc: s.desc })));
   if (!stype) return;
   const rank = await chooseModal("Rank", D.RANKS.map(r => ({ key: r.key, label: r.npcName, desc: r.name + " equivalent" })));

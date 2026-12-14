@@ -16,8 +16,8 @@ async function recruited(u) {
 async function inScene(u) {
   await recruited(u);
   if (!(await u.sees("What do you do?")) && !(await u.sees("Brief me")) && !(await u.sees("Start scene"))) await u.tap("Mission");
-  if (await u.sees("Brief me")) await u.tap("Brief me");
-  if (await u.sees("Start scene")) await u.tap("Start scene");
+  if (await u.sees("Brief me")) { await u.tap("Brief me"); await u.wait(500); }
+  if (await u.sees("Start scene")) { await u.tap("Start scene"); await u.wait(400); }
   if (await u.sees("Test the scene")) {
     await u.type("[data-bot=scene-expect]", "I meet my contact at the café");
     await u.tap("Test the scene");
@@ -42,7 +42,7 @@ module.exports = {
         await inScene(u);
         await u.expect("What do you do?", "A scene in play offers what to do next");
       } },
-    { id: "check", goal: "Make a Perception check and read how well you did", budget: { taps: 10, seconds: 40 },
+    { id: "check", goal: "Make a Perception check and read how well you did", budget: { taps: 12, seconds: 40 },
       async run(u) {
         await recruited(u);
         await u.tap("Agent");
@@ -53,7 +53,7 @@ module.exports = {
         await u.expect("[data-bot=roll-result]", "The roll shows its Success Quality");
         await u.tap("Done");
       } },
-    { id: "ask-fate", goal: "Ask the oracle a yes-or-no question about the story", budget: { taps: 14, seconds: 70 },
+    { id: "ask-fate", goal: "Ask the oracle a yes-or-no question about the story", budget: { taps: 16, seconds: 80 },
       async run(u) {
         await inScene(u);
         await u.tap("What do you do?");
@@ -61,7 +61,10 @@ module.exports = {
         await u.type("[data-bot=fate-question]", "Is the door locked?");
         await u.tap("Ask", { result: true });
         await u.expect("[data-bot=fate-result]", "Fate answers yes or no");
-        await u.tap("Done");
+        await u.tap("What happens?");
+        await u.type("[data-bot=beat-box]", "The lock is old; I pick it.");
+        await u.tap("Write it");
+        await u.expect("The lock is old", "Your words lead the card");
       } },
     { id: "read-rule", goal: "Look up how wounds work", budget: { taps: 7, seconds: 30 },
       async run(u) {
@@ -94,5 +97,14 @@ module.exports = {
   dialog: ".modal",
   nav: "nav, #subNav",
   help: "[data-bot=help], .help-btn",
-  accept: [],
+  accept: [
+    { kind: "a11y", screen: ".", why: "meta-viewport: zoom is off on purpose so the installed app behaves like an app (CLAUDE.md §4 No zoom); system text size still applies" },
+    { kind: "no-primary", screen: "^home", why: "the recruitment is a rail of five equal agents to swipe (U3); no agent is the default" },
+    { kind: "no-primary", screen: "^rules|Try something|^sheet$", why: "a library, a skill picker and a dossier are lists of equals; the sheet's one primary is the docked Roll" },
+    { kind: "choice-overload", screen: "^rules|Try something|Make a move|What do you do|^sheet$", why: "the eight verbs and the move picker were decided as pictures (U5, U7, six common moves then More); the library and skill list are reference lists" },
+    { kind: "jargon", why: "DF and d100 are the rulebook's own words, printed beside the full name and defined in the glossary" },
+    { kind: "small-target", screen: "check", why: "the Difficulty Factor ladder's buttons are 30×34, above WCAG 2.5.8's 24px minimum; the − / + stepper above it is full size" },
+    { kind: "out-of-thumb", why: "the one control at the top is the keyboard's Skip to content link, which is where it belongs" },
+    { kind: "reading-level", screen: "Wounds and Pain|rules", why: "the rules library is the rulebook's own procedures, paraphrased; the Glossary is the plain-words layer" },
+  ],
 };

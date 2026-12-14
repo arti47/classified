@@ -161,6 +161,26 @@ const NPC_PTS = { rookie: [0, -4], agent: [4, -5], special: [9, -5] };
 const NPC_REP = { rookie: [29, -10, 3], agent: [81, -10, 4], special: [136, -10, 4] };
 const speedOf = (per, dex) => { const s = per + dex; return s <= 7 ? 0 : s <= 15 ? 1 : s <= 23 ? 2 : 3; };
 
+/** The GM screen's NPC generator: turn the GM screen on if needed, pick a stereotype and a rank
+ * (random when not given), read the stat block it shows. */
+async function genNPC(u, stKey = null, rkKey = null) {
+  await closeAll(u);
+  if (!(await u.has("nav", { route: "gm" }))) {
+    await nav(u, "settings").catch(async () => { await u.tap("nav", { where: { route: "files" } }); await press(u, "Settings"); });
+    await press(u, "GM screen");
+  }
+  await nav(u, "gm");
+  await press(u, "Generate NPC");
+  const st = await u.all("option");
+  await u.tap("option", { where: { key: stKey || st[Math.floor(Math.random() * st.length)].key } }); await wait(u, 200);
+  const rk = await u.all("option");
+  await u.tap("option", { where: { key: rkKey || rk[Math.floor(Math.random() * rk.length)].key } }); await wait(u, 300);
+  const n = await u.read("npc");
+  await closeAll(u);
+  if (!n) throw new Error("The generator showed no stat block");
+  return n;
+}
+
 function checkNPC(n) {
   const out = [];
   const st = n.stereotype, rank = n.rank;
@@ -199,6 +219,12 @@ module.exports = {
   ],
 
   cases: [
+    // Every stereotype's Villain modifier, one generated Villain each (a random sample can miss one).
+    ...Object.keys(NPC_MOD).filter((k) => NPC_MOD[k][1]).map((st) => ({
+      id: `npc-villain-${st}`, kind: "edge", rule: "npc-generation", cite: "Rulebook — Ch.12, NPC creation, rank modifiers",
+      run: (u) => genNPC(u, st, "special"),
+      expect: (n) => checkNPC(n),
+    })),
     // Chapter One's worked example: a Fire Combat roll of 34 is Good at DF 6 and Great at DF 7.
     // The book's agent has Base Chance 25; Aidan's is 24 (rank 11), which reads the same bands.
     ...[[6, 3], [7, 2]].map(([df, want]) => ({
@@ -283,9 +309,9 @@ module.exports = {
       id: "any-check", rule: "quality-bands", rules: ["success-chance", "base-cap", "df-ladder", "hundred-fails"], count: 60,
       async make(u) {
         await closeAll(u);
-        await nav(u, "mission");
-        await u.tap("mission-go"); await wait(u, 200);
-        if (!(await u.has("tile"))) await press(u, "Try something");
+        await nav(u, "sheet");                                  // the dossier's Roll: no scene needed
+        await press(u, "Roll", { exact: true });
+        await u.tap("tile", { where: { key: "skill" } }); await wait(u, 250);
         const tiles = (await u.all("tile")).filter((t) => /^(skill|attr):/.test(t.key));
         const t = tiles[Math.floor(Math.random() * tiles.length)];
         await u.tap("tile", { where: { key: t.key } }); await wait(u, 200);
@@ -305,19 +331,7 @@ module.exports = {
     {
       id: "npc-tables", rule: "npc-generation", count: 60,
       async make(u) {
-        await closeAll(u);
-        if (!(await u.has("nav", { route: "gm" }))) {
-          await nav(u, "settings").catch(async () => { await u.tap("nav", { where: { route: "files" } }); await press(u, "Settings"); });
-          await press(u, "GM screen");
-        }
-        await nav(u, "gm");
-        await press(u, "Generate NPC");
-        const st = (await u.all("option")); await u.tap("option", { where: { key: st[Math.floor(Math.random() * st.length)].key } }); await wait(u, 200);
-        const rk = (await u.all("option")); await u.tap("option", { where: { key: rk[Math.floor(Math.random() * rk.length)].key } }); await wait(u, 300);
-        const n = await u.read("npc");
-        await closeAll(u);
-        if (!n) throw new Error("The generator showed no stat block");
-        return n;
+        return genNPC(u);
       },
       check: checkNPC,
     },

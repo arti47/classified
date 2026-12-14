@@ -3236,7 +3236,8 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
         router.navigate("mission"); await wait(250);
         out.briefLabel = (document.querySelector(".mission-dock .big-go") || {}).textContent || "";
         out.dial = !!document.querySelector(".scene-card .chaos-dial[aria-label^='Chaos Factor']");
-        document.querySelector(".mission-dock .big-go").click(); await wait(900);
+        { const b = document.querySelector(".mission-dock .big-go"); b.click(); b.click(); } await wait(900);
+        out.briefModals = document.querySelectorAll(".modal").length;
         out.briefModal = (document.querySelector(".modal h2") || {}).textContent || "";
         ui.closeAllModals(); await wait(60);
         router.navigate("mission"); await wait(250);
@@ -3292,6 +3293,7 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       t.eq(v2.briefLabel, "Brief me", "a new mission's one button is Brief me");
       t.ok(v2.dial, "the scene card carries the Chaos dial");
       t.eq(v2.briefModal, "Your mission", "Brief me rolls the whole briefing and hands it over");
+      t.eq(v2.briefModals, 1, "a double tap on Brief me opens one briefing, not two (UX bots: the second replaced the mission)");
       t.eq(v2.setupLabel, "Start scene 1", "then the button is the next boundary");
       t.ok(v2.feedCards >= 1, "and the feed holds what happened");
       t.eq(v2.playLabel, "What do you do?", "inside a scene it asks what you do");
@@ -3652,11 +3654,19 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
           if (!covert.includes(["str", "dex", "wil", "per", "int"].map(k => n.attrs[k]).join(","))) contactOk = false;
           punkMin = Math.min(punkMin, C.generateNPC("civilian", "rookie").points);
         }
-        return { vest, aimed, contactOk, punkMin };
+        // The generator's menu offers every stereotype, a Contact included (it rolls on the Covert tables).
+        const gmBtn = document.createElement("div");
+        (await import("./src/gm.js")).renderGM?.(gmBtn);
+        const gen = [...gmBtn.querySelectorAll("button")].find(b => b.textContent.trim() === "Generate NPC");
+        let menu = [];
+        if (gen) { gen.click(); await wait(150); menu = [...document.querySelectorAll(".modal [data-bot=option]")].map(b => b.dataset.botKey); ui.closeAllModals(); await wait(60); }
+        return { vest, aimed, contactOk, punkMin, menu };
       });
       t.eq(hit.vest.botReduced + "/" + hit.vest.botWound, "C/light", "a Level 2 vest takes three steps off a firearm's Damage Rank F, so a Good lands Light");
       t.eq(hit.aimed.botSteps + "/" + hit.aimed.botWound, "0/incap", "Specific Fire ignores the vest and adds two Wound Ranks: Good at F is Medium, then Incapacitated");
       t.ok(hit.contactOk, "PB8: a Contact rolls on the Covert Operative's characteristic table");
+      t.eq(hit.menu.length, 8, "PB10: the NPC generator offers all eight stereotypes" + ` (${hit.menu.join(", ")})`);
+      t.ok(hit.menu.includes("contact"), "PB10: Contact is in the generator's menu");
       t.eq(hit.punkMin, 0, "PB8: a Punk's 1d10-4 Hero Points can come out at nothing, never below");
 
       t.eq(errors.length, 0, "zero JavaScript errors during the whole run" +
