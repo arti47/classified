@@ -606,6 +606,26 @@ export function unitTests(t) {
   }
   t.ok(!badFaces.length, "every d100 from 1 to 100 draws as tens + units dice that read back as itself" + (badFaces.length ? ` (${badFaces.join(", ")})` : ""));
 
+  // One type scale (UI bots' consistency advice): every font size in the stylesheet and in an
+  // inline style is a step of it; 16px only on text fields, where iOS zooms below it.
+  {
+    const SCALE = new Set([10, 11, 13, 15, 18, 22, 26, 30, 40, 58]);
+    const off = [];
+    const scan = (name, body) => {
+      for (const m of body.matchAll(/(?:font-size:\s*|font:[^;{}"]*?\s)([0-9.]+)(px|rem|em|vw)\b/g)) {
+        const v = Number(m[1]);
+        if (m[2] !== "px" || !SCALE.has(v) && v !== 16) off.push(`${name}: ${m[0].trim()}`);
+      }
+      if (/font-size:\s*clamp/.test(body)) off.push(name + ": a fluid clamp() size");
+    };
+    scan("styles.css", readFileSync(new URL("../styles.css", import.meta.url), "utf8"));
+    for (const f of srcJs) scan("src/" + f, readFileSync(new URL("../src/" + f, import.meta.url), "utf8"));
+    t.ok(!off.length, "every font size is a step of the type scale" + (off.length ? ` (${off.slice(0, 5).join(" · ")})` : ""));
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    const sixteen = [...css.matchAll(/([^{}]*)\{[^{}]*?(?:font-size:\s*|font:[^;{}]*?\s)16px/g)].map(m => m[1].trim().split("\n").pop());
+    t.ok(sixteen.every(sel => /input|textarea|select|beat-box/.test(sel)), "16px is kept for text fields only" + ` (${sixteen.join(" | ")})`);
+  }
+
   // One cache version, in one place. It used to be declared in main.js as well, where nothing
   // read it and it had already drifted a version behind the worker that does.
   const versions = [];

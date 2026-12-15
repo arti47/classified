@@ -397,7 +397,7 @@ export function renderTutorial(host) {
     const card = el("div", { class: "card tut-step" });
     card.appendChild(el("div", { class: "row tight" },
       el("span", { class: "tut-n", text: String(step.n) }),
-      el("h2", { class: "grow", style: "margin:0;font-size:16px", text: step.title })));
+      el("h2", { class: "grow", style: "margin:0;font-size:15px", text: step.title })));
     for (const p of step.body) card.appendChild(el("p", { class: "small", text: p }));
     if (step.tap) card.appendChild(tapLine(step.tap, host));
     if (step.rule) {

@@ -239,7 +239,7 @@ export function openWoundPanel(c) {
 
   body.appendChild(el("div", { class: "stat-box" },
     el("div", { class: "k", text: "Current wound" }),
-    el("div", { class: "v", style: "font-size:20px", text: w.name })));
+    el("div", { class: "v", style: "font-size:22px", text: w.name })));
 
   const track = el("div", { class: "wound-bar" });
   const order = ["stun", "light", "medium", "heavy", "incap", "killed"];

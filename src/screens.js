@@ -765,7 +765,7 @@ export function renderAdvance(host) {
   repSec.appendChild(el("div", { class: "card" },
     el("div", { class: "row" },
       el("div", { class: "grow" },
-        el("div", { class: "mono", style: "font-size:24px", text: String(c.reputation || 0) }),
+        el("div", { class: "mono", style: "font-size:26px", text: String(c.reputation || 0) }),
         el("div", { class: "small muted", text: D.REPUTATION_TABLE.find(r => (c.reputation || 0) <= r.max).label + " band" }),
         repBands(c.reputation || 0)),
       el("button", {

@@ -1647,7 +1647,7 @@ export async function rollRandomEvent(adv, opts = {}) {
   }
 
   body.appendChild(el("div", { class: "roll-result" },
-    el("div", { class: "roll-quality", style: "font-size:19px", text: pair.words.join(" · ") }),
+    el("div", { class: "roll-quality", style: "font-size:18px", text: pair.words.join(" · ") }),
     el("div", { class: "roll-formula", text: `${pair.label} · rolled ${pair.rolls.join(" and ")}` })));
 
   if (pair.doubled) {
@@ -2137,7 +2137,7 @@ async function falseLead(id) {
         el("b", { text: m.label }),
         el("div", { class: "small", text: lead.desc })),
       el("div", { class: "roll-result" },
-        el("div", { class: "roll-quality", style: "font-size:20px", text: pair.words.join(" · ") }),
+        el("div", { class: "roll-quality", style: "font-size:22px", text: pair.words.join(" · ") }),
         el("div", { class: "roll-formula", text: `${pair.label} · rolled ${pair.rolls.join(" and ")}` })),
       el("p", { class: "small muted", text:
         "Read the words as who laid it and why. The clues you have still stand — they were just pointing where someone wanted." }),
@@ -2221,7 +2221,7 @@ export async function revealMystery(adv, id, opts = {}) {
     el("div", { class: "small", text: shape.desc }),
     el("div", { class: "small muted", text: `Reveal d100 ${shapeRoll}` })));
   body.appendChild(el("div", { class: "roll-result" },
-    el("div", { class: "roll-quality", style: "font-size:20px", text: words.join(" · ") }),
+    el("div", { class: "roll-quality", style: "font-size:22px", text: words.join(" · ") }),
     el("div", { class: "roll-formula", text: extra
       ? `${pair.label}, twice over — it broke wide open`
       : `${pair.label} · rolled ${pair.rolls.join(" and ")}` })));
