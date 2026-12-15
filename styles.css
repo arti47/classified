@@ -167,7 +167,7 @@ body::before {
 }
 .skip-link {
   position: absolute; left: -999px; top: 0; z-index: 200;
-  background: var(--stamp); color: var(--stamp-ink); padding: 8px 12px;
+  background: var(--stamp-fill); color: var(--stamp-ink); padding: 8px 12px; border-radius: var(--r);
 }
 .skip-link:focus { left: 8px; top: 8px; }
 
@@ -1075,13 +1075,13 @@ details.acc.help-acc { margin-bottom: 12px; }
 .tile-grid .opt-btn .tile-ico svg { width: 20px; height: 20px; }
 .tile-grid .opt-btn:hover .tile-ico { background: var(--stamp-fill); color: #fff; border-color: var(--stamp-fill); }
 
-/* A dialog whose only action is to close it: ink, not stamp. Red is kept for actions that
-   commit something, so a reference card never looks like a decision. */
-.modal-foot .btn.primary:only-child {
-  background: var(--ink); border-color: var(--ink); color: var(--paper-2);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--ink) 60%, #000);
+/* One main button style: every action that does something is the red stamp. An action that
+   only closes its dialog is not one, so it draws outlined in ink — a reference card never looks
+   like a decision, and a lone Ask or What happens? is still the stamp it is. */
+.modal-foot .btn.is-dismiss, .modal-foot .btn.primary.is-dismiss {
+  background: transparent; border-color: var(--ink); color: var(--ink); box-shadow: none;
 }
-.modal-foot .btn.primary:only-child:hover:not(:disabled) { background: var(--ink-2); }
+.modal-foot .btn.is-dismiss:hover:not(:disabled) { background: var(--paper-3); }
 
 /* Wide reference tables: the row label stays pinned while the columns scroll under it, and
    a fade on the right edge says there is more. */
@@ -1630,7 +1630,7 @@ body:not([data-folder="agent"]):not([data-route="combat"]) #resourceHeader { dis
 }
 .big-go {
   display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; width: 100%;
-  border: none; border-radius: var(--r-lg); background: var(--stamp-fill); color: var(--stamp-ink);
+  border: none; border-radius: var(--r); background: var(--stamp-fill); color: var(--stamp-ink);
   font: 400 22px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
   box-shadow: 0 2px 0 rgba(0,0,0,.25), 0 10px 22px -10px rgba(0,0,0,.5);
 }

@@ -3669,6 +3669,26 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       t.ok(hit.menu.includes("contact"), "PB10: Contact is in the generator's menu");
       t.eq(hit.punkMin, 0, "PB8: a Punk's 1d10-4 Hero Points can come out at nothing, never below");
 
+      // One main button style: a lone action that does something is the red stamp; one that only
+      // closes its dialog is outlined, never a second filled style (UI bots' main-varies).
+      const mainStyle = await page.evaluate(async () => {
+        const ui = await import("./src/ui.js");
+        ui.closeAllModals();
+        const look = b => { const cs = getComputedStyle(b); return { bg: cs.backgroundColor, radius: cs.borderTopLeftRadius }; };
+        ui.modal({ title: "A", body: "x", actions: [{ label: "Ask", kind: "primary", onClick: () => {} }] });
+        const ask = look(document.querySelector(".modal-foot .btn"));
+        ui.closeAllModals();
+        ui.modal({ title: "B", body: "x", actions: [{ label: "Roll", kind: "primary", onClick: () => {} }, { label: "Cancel" }] });
+        const roll = look(document.querySelector(".modal-foot .btn.primary"));
+        ui.closeAllModals();
+        ui.modal({ title: "C", body: "x", actions: [{ label: "Close", kind: "primary" }] });
+        const close = look(document.querySelector(".modal-foot .btn"));
+        ui.closeAllModals();
+        return { ask, roll, close };
+      });
+      t.deep(mainStyle.ask, mainStyle.roll, "a lone action that does something is the same red stamp as any other main button");
+      t.eq(mainStyle.close.bg, "rgba(0, 0, 0, 0)", "a lone Close is outlined, not a second filled style");
+
       // Voice control (WCAG 2.5.3): every control's name holds the words it shows.
       const voice = await page.evaluate(async () => {
         const wait = ms => new Promise(r => setTimeout(r, ms));

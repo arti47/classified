@@ -22,6 +22,10 @@ function trapFocus(container, e) {
  * @param {object} opts { title, body (Node|string), actions:[{label, kind, onClick, close}], onClose, wide }
  * @returns {{close:Function, body:HTMLElement, setBody:Function, setTitle:Function}}
  */
+/* An action that only closes its dialog is not a main action: it draws outlined, so every
+   filled button in the app is the one red stamp (the UI bots' "main button changes its look"). */
+function isDismiss(a) { return !a.onClick && a.close !== false; }
+
 export function modal(opts = {}) {
   const root = document.getElementById("modalRoot");
   const previouslyFocused = document.activeElement;
@@ -51,7 +55,7 @@ export function modal(opts = {}) {
       // data-bot tags are for the play bots (bots/adapters/classified): invisible, and named by
       // what a control means, so a restyle never breaks them.
       const b = el("button", {
-        class: "btn " + (a.kind || ""), type: "button",
+        class: "btn " + (a.kind || "") + (isDismiss(a) ? " is-dismiss" : ""), type: "button",
         "data-bot": a.bot || "dialog-action", "data-bot-label": a.label, "data-bot-kind": a.kind || "",
         onclick: () => {
           const keep = a.onClick ? a.onClick(api) : undefined;
@@ -108,7 +112,7 @@ export function modal(opts = {}) {
       fresh(footEl);
       for (const a of actions) {
         footEl.appendChild(el("button", {
-          class: "btn " + (a.kind || ""), type: "button",
+          class: "btn " + (a.kind || "") + (isDismiss(a) ? " is-dismiss" : ""), type: "button",
           "data-bot": a.bot || "dialog-action", "data-bot-label": a.label, "data-bot-kind": a.kind || "",
           onclick: () => { const keep = a.onClick ? a.onClick(api) : undefined; if (a.close !== false && keep !== false) api.close(); }
         }, a.label));
