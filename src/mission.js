@@ -220,7 +220,7 @@ async function briefMe(adv) {
 
 function verbSheet(title, verbs) {
   let api = null;
-  const grid = el("div", { class: "verbs" });
+  const grid = fresh(el("div", { class: "verbs" }));   // opens where the big button was (PB15)
   for (const v of verbs) {
     if (!v) continue;
     grid.appendChild(el("button", {

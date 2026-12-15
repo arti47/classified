@@ -84,7 +84,12 @@ export function modal(opts = {}) {
     else if (e.key === "Tab") trapFocus(dialog, e);
   }
 
-  backdrop.addEventListener("mousedown", e => { if (e.target === backdrop && !locked) api.close(); });
+  // A tap on the backdrop closes the dialog, but not the second tap of the double tap that
+  // opened it, which lands wherever the first did (PB15).
+  const openedAt = performance.now();
+  backdrop.addEventListener("mousedown", e => {
+    if (e.target === backdrop && !locked && performance.now() - openedAt >= GHOST_TAP_MS) api.close();
+  });
   closeBtn.addEventListener("click", () => api.close());
   document.addEventListener("keydown", onKey, true);
 

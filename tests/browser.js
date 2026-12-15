@@ -3819,6 +3819,19 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       });
       await page.touchscreen.tap(tAt.x, tAt.y);
       t.eq(await page.evaluate(() => window.__picked), null, "a double tap does not pick a tile in a picker that opened under the finger");
+      // Nor does it close, through the backdrop, a dialog that opened under the finger.
+      await page.evaluate(async () => { (await import("./src/ui.js")).closeAllModals(); });
+      await page.evaluate(() => { const d = document.createElement("div"); d.id = "cover"; d.style.cssText = "position:fixed;inset:0;z-index:99999"; document.body.appendChild(d); });
+      await page.touchscreen.tap(195, 60);
+      await page.evaluate(async () => {
+        document.getElementById("cover").remove();
+        (await import("./src/ui.js")).modal({ title: "Fresh", body: "x", actions: [{ label: "OK" }] });
+      });
+      await page.touchscreen.tap(195, 60);
+      t.ok(await page.evaluate(() => !!document.querySelector(".modal")), "a double tap does not close, through the backdrop, a dialog that opened under the finger");
+      await page.waitForTimeout(500);
+      await page.touchscreen.tap(195, 60);
+      t.ok(await page.evaluate(() => !document.querySelector(".modal")), "a later tap on the backdrop closes it");
       await context.close();
     }
   } finally {
