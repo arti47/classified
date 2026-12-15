@@ -24,7 +24,8 @@ function trapFocus(container, e) {
  */
 /* An action that only closes its dialog is not a main action: it draws outlined, so every
    filled button in the app is the one red stamp (the UI bots' "main button changes its look"). */
-function isDismiss(a) { return !a.onClick && a.close !== false; }
+// A Cancel that only settles its promise is still only a way out: `dismiss` says so.
+function isDismiss(a) { return !!a.dismiss || (!a.onClick && a.close !== false); }
 
 export function modal(opts = {}) {
   const root = document.getElementById("modalRoot");
@@ -43,7 +44,7 @@ export function modal(opts = {}) {
   // A locked modal is one step of a sequence the player must finish: no close button, no
   // Escape, no backdrop dismissal. Only its own actions move it on.
   const locked = opts.locked === true;
-  const closeBtn = el("button", { class: "icon-btn", "aria-label": "Close", type: "button", "data-bot": "dialog-close" }, "✕");
+  const closeBtn = el("button", { class: "icon-btn", "aria-label": "Close", type: "button", "data-bot": "dialog-close" }, el("span", { class: "x-glyph", "aria-hidden": "true" }, "✕"));
 
   const head = el("div", { class: "modal-head" }, titleEl, locked ? null : closeBtn);
   const parts = [head, bodyEl];
@@ -152,7 +153,7 @@ export function confirmModal(message, opts = {}) {
       title: opts.title || "Confirm",
       body: typeof message === "string" ? el("p", { text: message }) : message,
       actions: [
-        { label: opts.cancelLabel || "Cancel", kind: "ghost", onClick: () => { settled = true; resolve(false); } },
+        { label: opts.cancelLabel || "Cancel", kind: "ghost", dismiss: true, onClick: () => { settled = true; resolve(false); } },
         { label: opts.okLabel || "Confirm", kind: opts.danger ? "danger" : "primary", onClick: () => { settled = true; resolve(true); } }
       ],
       onClose: () => { if (!settled) resolve(false); }
@@ -173,7 +174,7 @@ export function promptModal(message, opts = {}) {
       title: opts.title || "Enter a value",
       body,
       actions: [
-        { label: "Cancel", kind: "ghost", onClick: () => { settled = true; resolve(null); } },
+        { label: "Cancel", kind: "ghost", dismiss: true, onClick: () => { settled = true; resolve(null); } },
         { label: opts.okLabel || "OK", kind: "primary", onClick: () => { settled = true; resolve(input.value); } }
       ],
       onClose: () => { if (!settled) resolve(null); }
@@ -201,7 +202,7 @@ export function chooseModal(title, items, opts = {}) {
     }
     const m = modal({
       title, body,
-      actions: [{ label: "Cancel", kind: "ghost", onClick: () => { settled = true; resolve(null); } }],
+      actions: [{ label: "Cancel", kind: "ghost", dismiss: true, onClick: () => { settled = true; resolve(null); } }],
       onClose: () => { if (!settled) resolve(null); }
     });
   });

@@ -193,8 +193,8 @@ export function openHeroPoints(c) {
   modal({
     title: "Hero Points", body,
     actions: [
-      { label: "Rules", kind: "ghost", close: false, onClick: () => openRulesTopic("heropoints") },
-      { label: "Done", kind: "primary" }
+      { label: "Hero Point rules", kind: "ghost", close: false, onClick: () => openRulesTopic("heropoints") },
+      { label: "Close", kind: "primary" }
     ]
   });
 }
@@ -312,9 +312,9 @@ export function openWoundPanel(c) {
   const m = modal({
     title: "Wounds", body,
     actions: [
-      { label: "Rules", kind: "ghost", close: false, onClick: () => openRulesTopic("wounds") },
+      { label: "Wound rules", kind: "ghost", close: false, onClick: () => openRulesTopic("wounds") },
       { label: "Take damage", kind: "ghost", onClick: () => openTakeDamage(c) },
-      { label: "Done", kind: "primary" }
+      { label: "Close", kind: "primary" }
     ]
   });
   function render() { m.close(); openWoundPanel(Store.activeCharacter()); }
@@ -376,8 +376,8 @@ export function openSpeedPanel(c) {
   modal({
     title: "Speed and initiative", body,
     actions: [
-      { label: "Rules", kind: "ghost", close: false, onClick: () => openRulesTopic("combatround") },
-      { label: "Done", kind: "primary" }
+      { label: "Combat round rules", kind: "ghost", close: false, onClick: () => openRulesTopic("combatround") },
+      { label: "Close", kind: "primary" }
     ]
   });
 }
@@ -448,7 +448,7 @@ async function openPortrait(c) {
     ]);
     if (!pick) return;
     if (pick === "look") {
-      modal({ title: "The look", body: lookPicker(() => rerender()), actions: [{ label: "Done", kind: "primary" }] });
+      modal({ title: "The look", body: lookPicker(() => rerender()), actions: [{ label: "Close", kind: "primary" }] });
       return;
     }
   }
@@ -1352,7 +1352,7 @@ async function vehicleDamage(c, v, host) {
         ? { label: `Apply to ${c.identity.name || "me"}`, kind: "danger", close: false,
             onClick: () => import("./roller.js").then(m => m.applyDamageToCharacter(c, occupant)) }
         : null,
-      { label: "Done", kind: "primary" }
+      { label: "Close", kind: "primary" }
     ].filter(Boolean)
   });
   renderGear(host);

@@ -463,7 +463,7 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       // the reference list carries the Rules library whose tab Solo has taken.
       const soloLinks = await page.evaluate(async () => {
         const out = { name: !!document.querySelector("#screen .solo-header .link-btn"),
-          rules: [...document.querySelectorAll("#screen .skill-row")].some(b => b.textContent.trim() === "Rules") };
+          rules: [...document.querySelectorAll("#screen .skill-row")].some(b => b.textContent.trim() === "Rules library") };
         document.querySelector("#screen .solo-header .link-btn")?.click();
         await new Promise(r => setTimeout(r, 300));
         out.toSheet = location.hash === "#/sheet";
@@ -3688,6 +3688,25 @@ export async function browserTests(t, { chromium, executablePath, baseURL }) {
       });
       t.deep(mainStyle.ask, mainStyle.roll, "a lone action that does something is the same red stamp as any other main button");
       t.eq(mainStyle.close.bg, "rgba(0, 0, 0, 0)", "a lone Close is outlined, not a second filled style");
+
+      // One Close (UI bots' close-varies and look-varies): every Close and Cancel in a dialog's
+      // foot is one size whatever stands beside it, and the ✕ carries the same type as they do.
+      const closes = await page.evaluate(async () => {
+        const ui = await import("./src/ui.js");
+        ui.closeAllModals();
+        const box = b => { const r = b.getBoundingClientRect(); return Math.round(r.width) + "×" + Math.round(r.height); };
+        ui.modal({ title: "A", body: "x", actions: [{ label: "Close", kind: "primary" }] });
+        const lone = box(document.querySelector(".modal-foot .btn"));
+        const xSize = getComputedStyle(document.querySelector("[data-bot=dialog-close]")).fontSize;
+        const footSize = getComputedStyle(document.querySelector(".modal-foot .btn")).fontSize;
+        ui.closeAllModals();
+        ui.modal({ title: "B", body: "x", actions: [{ label: "Roll the dice now", kind: "primary", onClick: () => {} }, { label: "Cancel" }] });
+        const beside = box([...document.querySelectorAll(".modal-foot .btn")].find(b => b.textContent === "Cancel"));
+        ui.closeAllModals();
+        return { lone, beside, xSize, footSize };
+      });
+      t.eq(closes.lone, closes.beside, "a lone Close and a Cancel beside a long action are one size");
+      t.eq(closes.xSize, closes.footSize, "the dialog's ✕ carries the same type size as the Close in its foot");
 
       // Voice control (WCAG 2.5.3): every control's name holds the words it shows.
       const voice = await page.evaluate(async () => {

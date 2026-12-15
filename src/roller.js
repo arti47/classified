@@ -211,7 +211,7 @@ export function presentResult(res, { character, onDone, extra, title } = {}) {
   drawHero();
 
   m.setActions([
-    { label: "Rules", kind: "ghost", close: false, onClick: () => openRulesTopic(res.isCombat ? "wounds" : "resolution") },
+    { label: res.isCombat ? "Wound rules" : "How a roll works", kind: "ghost", close: false, onClick: () => openRulesTopic(res.isCombat ? "wounds" : "resolution") },
     { label: "Done", kind: "primary", bot: "roll-done", onClick: () => finish() }
   ]);
 
@@ -1731,19 +1731,19 @@ export function openTailing(character) {
  * behind More until veteran mode puts them all on one picker. Nothing is removed — a folded
  * procedure is one tap further, never gone. */
 const PROCEDURES = [
-  { key: "skill", label: "A check", icon: "dice", common: true },
-  { key: "attack", label: "Attack", icon: "skillcombat", common: true },
-  { key: "persuade", label: "Persuade", icon: "talk", common: true },
-  { key: "reaction", label: "First impression", icon: "agent", common: true },
-  { key: "chase", label: "Chase", icon: "vehicle", common: true },
-  { key: "damage", label: "Take damage", icon: "hurt", common: true },
-  { key: "seduce", label: "Seduce", icon: "social" },
-  { key: "interrogate", label: "Interrogate", icon: "oracle" },
-  { key: "torture", label: "Torture", icon: "event" },
-  { key: "reputation", label: "Recognised?", icon: "covert" },
-  { key: "gamble", label: "Gamble", icon: "dice" },
-  { key: "grenade", label: "Grenade", icon: "target" },
-  { key: "tailing", label: "Tail someone", icon: "physical" }
+  { key: "skill", label: "A check", aria: "A check — roll a skill or characteristic", icon: "dice", common: true },
+  { key: "attack", label: "Attack", aria: "Attack — fire or fight", icon: "skillcombat", common: true },
+  { key: "persuade", label: "Persuade", aria: "Persuade — talk someone round", icon: "talk", common: true },
+  { key: "reaction", label: "First impression", aria: "First impression — how a stranger takes you", icon: "agent", common: true },
+  { key: "chase", label: "Chase", aria: "Chase — a manoeuvre at speed", icon: "vehicle", common: true },
+  { key: "damage", label: "Take damage", aria: "Take damage — a hit lands on you", icon: "hurt", common: true },
+  { key: "seduce", label: "Seduce", aria: "Seduce — five stages", icon: "social" },
+  { key: "interrogate", label: "Interrogate", aria: "Interrogate — question a prisoner", icon: "oracle" },
+  { key: "torture", label: "Torture", aria: "Torture — force an answer", icon: "event" },
+  { key: "reputation", label: "Recognised?", aria: "Recognised? — are you known here", icon: "covert" },
+  { key: "gamble", label: "Gamble", aria: "Gamble — play a hand", icon: "dice" },
+  { key: "grenade", label: "Grenade", aria: "Grenade — throw one", icon: "target" },
+  { key: "tailing", label: "Tail someone", aria: "Tail someone — follow unseen", icon: "physical" }
 ];
 
 export function openQuickRoll(character) {

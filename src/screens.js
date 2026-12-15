@@ -877,7 +877,7 @@ function campaignCard(host) {
               : "Anyone with this code can join from their own device." })),
           actions: [
             { label: "Copy code", kind: "ghost", close: false, onClick: () => copyJoinCode(made.joinCode) },
-            { label: "Done", kind: "primary" }
+            { label: "Close", kind: "primary" }
           ]
         });
       } }, "Create a campaign"),

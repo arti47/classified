@@ -1594,7 +1594,7 @@ export async function rollSceneAdjustment(adv, opts = {}) {
 
   modal({
     title: "Altered scene", body, locked: !!opts.chain,
-    actions: [opts.chain ? playSceneAction() : { label: "Done", kind: "primary" }]
+    actions: [opts.chain ? playSceneAction() : { label: "Close", kind: "primary" }]
   });
 }
 
@@ -1695,7 +1695,7 @@ export async function rollRandomEvent(adv, opts = {}) {
   // player leave the flow and remember to do it.
   const actions = [opts.chain
     ? playSceneAction(`${focus.name} — ${pair.words.join(" · ")}`)
-    : { label: "Done", kind: "primary" }];
+    : { label: "Close", kind: "primary" }];
   actions.unshift({
     label: "Re-roll the words", kind: "ghost", close: false,
     onClick: api => {
@@ -2145,7 +2145,7 @@ async function falseLead(id) {
     actions: [
       { label: "+ Thread from this", kind: "ghost", close: false,
         onClick: () => addToList("threads", "Threads", pair.words.join(" ")) },
-      { label: "Done", kind: "primary" }
+      { label: "Close", kind: "primary" }
     ]
   });
 }
@@ -2251,7 +2251,7 @@ export async function revealMystery(adv, id, opts = {}) {
   body.appendChild(el("p", { class: "small muted", text:
     "Read the shape and the words together, and say what is true. It was not written down before now." }));
 
-  const actions = [{ label: "Done", kind: "primary" }];
+  const actions = [{ label: "Close", kind: "primary" }];
   actions.unshift({
     label: "+ Thread from this", kind: "ghost", close: false,
     onClick: () => addToList("threads", "Threads", words.join(" "))
@@ -2375,7 +2375,7 @@ export async function rollMeaning(adv, tableKey) {
     title: table.name, body,
     actions: [
       { label: "Roll again", kind: "ghost", close: false, onClick: api => { api.close(); rollMeaning(Store.activeAdventure(), tableKey); } },
-      { label: "Done", kind: "primary" }
+      { label: "Close", kind: "primary" }
     ]
   });
 }
@@ -2975,7 +2975,7 @@ function appendTopics(host) {
   // stands beside rather than left to the Home tile alone.
   card.appendChild(el("button", { class: "skill-row", type: "button",
     onclick: () => import("./router.js").then(m => m.navigate("rules")) },
-    el("span", { class: "n", text: "Rules" })));
+    el("span", { class: "n", text: "Rules library" })));
 
   host.appendChild(sec);
 }

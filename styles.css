@@ -202,7 +202,10 @@ body::before {
 }
 .header-title {
   font: 400 18px/1.1 var(--display); letter-spacing: .02em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* A long name (a translation, larger words) takes a second line rather than losing its end
+     to an ellipsis; two lines of 18px fit the bar. */
+  overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 .header-actions { display: flex; gap: 8px; flex: none; }
 .icon-btn {
@@ -570,6 +573,10 @@ button.chip:active { transform: translateY(1px); }
 .modal-head h2 { margin: 0; flex: 1 1 auto; min-width: 0; font: 400 22px/1.2 var(--display); }
 .modal-head .icon-btn { box-shadow: none; background: transparent; border-color: transparent; }
 .modal-head .icon-btn:hover { background: var(--paper-3); border-color: var(--rule); }
+/* The dialog's ✕ is a Close like the outlined one in the foot, so it carries the same 15px type;
+   only the glyph inside is drawn larger. */
+.modal-head .icon-btn[data-bot=dialog-close] { font-size: 15px; }
+.modal-head .icon-btn .x-glyph { font-size: 18px; line-height: 1; }
 .modal-body { padding: var(--pad); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .modal-foot {
   padding: 12px var(--pad); border-top: 1px solid var(--rule); background: var(--paper);
@@ -691,6 +698,8 @@ button.chip:active { transform: translateY(1px); }
 .log-entry .ld { flex: 1 1 auto; min-width: 0; }
 .log-entry .lt { font-size: 15px; font-weight: 500; }
 .log-entry .lm { font: 11px/1.5 var(--mono); color: var(--ink-3); word-break: break-word; margin-top: 2px; }
+/* A dossier's name is one control wherever it leads to the sheet: 13px, here as on the Case board. */
+.log-entry .lm .link-btn { font-size: 13px; }
 
 /* ---------------------------------------------------------------- wizard */
 
@@ -1085,6 +1094,9 @@ details.acc.help-acc { margin-bottom: 12px; }
   background: transparent; border-color: var(--ink); color: var(--ink); box-shadow: none;
 }
 .modal-foot .btn.is-dismiss:hover:not(:disabled) { background: var(--paper-3); }
+/* Every Close and Cancel is one size, whatever stands beside it: it does not grow to fill the
+   foot, so the action that does something keeps the width. */
+.modal-foot .btn.is-dismiss { flex: 0 0 auto; min-width: 120px; font-size: 15px; text-transform: none; letter-spacing: .01em; }
 
 /* Wide reference tables: the row label stays pinned while the columns scroll under it, and
    a fade on the right edge says there is more. */

@@ -491,5 +491,31 @@
    "late-in-reading-order": 1,
    "not-recovered": 2
   }
+ },
+ {
+  "at": "2026-12-15T05:13:21.620Z",
+  "ease": 100,
+  "fails": 0,
+  "warns": 6,
+  "ease:newbie": 100,
+  "ease:impatient": 100,
+  "ease:rules-veteran": 100,
+  "ease:large-text": 100,
+  "taps:recruit": 3,
+  "taps:first-scene": 8,
+  "taps:check": 9,
+  "taps:ask-fate": 12,
+  "taps:read-rule": 6,
+  "byPersona": {
+   "newbie": 100,
+   "impatient": 100,
+   "rules-veteran": 100,
+   "large-text": 100
+  },
+  "kinds": {
+   "no-primary": 3,
+   "dead-tap": 1,
+   "not-recovered": 2
+  }
  }
 ]

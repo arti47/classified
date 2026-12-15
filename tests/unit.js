@@ -626,6 +626,17 @@ export function unitTests(t) {
     t.ok(sixteen.every(sel => /input|textarea|select|beat-box/.test(sel)), "16px is kept for text fields only" + ` (${sixteen.join(" | ")})`);
   }
 
+  // One word per kind of button (UI bots' look-varies): a dialog action that only closes it is
+  // Close, so Done is left to the result's commit, and Rules never names two different places.
+  {
+    const bad = [];
+    for (const f of srcJs) {
+      const body = readFileSync(new URL("../src/" + f, import.meta.url), "utf8");
+      for (const m of body.matchAll(/\{\s*label:\s*"(Done|Rules)"[^{}]*\}/g)) if (/kind:/.test(m[0]) && (!/onClick/.test(m[0]) || m[1] === "Rules")) bad.push(`src/${f}: ${m[0].slice(0, 60)}`);
+    }
+    t.ok(!bad.length, "no dialog dismiss is labelled Done and no dialog action is a bare Rules" + (bad.length ? ` (${bad.join(" · ")})` : ""));
+  }
+
   // One cache version, in one place. It used to be declared in main.js as well, where nothing
   // read it and it had already drifted a version behind the worker that does.
   const versions = [];
