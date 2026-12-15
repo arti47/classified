@@ -1,0 +1,426 @@
+[
+ {
+  "at": "2026-12-14T13:42:49.071Z",
+  "ease": 93,
+  "fails": 5,
+  "warns": 25,
+  "ease:newbie": 93,
+  "taps:recruit": 3,
+  "taps:first-scene": 8,
+  "taps:check": 9,
+  "taps:ask-fate": 11,
+  "taps:read-rule": 6,
+  "byPersona": {
+   "newbie": 93
+  },
+  "kinds": {
+   "no-primary": 8,
+   "jargon": 9,
+   "choice-overload": 5,
+   "small-target": 1,
+   "budget": 2,
+   "dead-end": 1,
+   "dialog-no-forward": 2,
+   "out-of-thumb": 1,
+   "reading-level": 1
+  }
+ },
+ {
+  "at": "2026-12-14T13:48:58.050Z",
+  "ease": 95,
+  "fails": 9,
+  "warns": 106,
+  "ease:newbie": 95,
+  "ease:impatient": 95,
+  "ease:rules-veteran": 96,
+  "ease:large-text": 95,
+  "taps:recruit": 3,
+  "taps:first-scene": 8,
+  "taps:check": 9,
+  "taps:ask-fate": 11,
+  "taps:read-rule": 6,
+  "byPersona": {
+   "newbie": 95,
+   "impatient": 95,
+   "rules-veteran": 96,
+   "large-text": 95
+  },
+  "kinds": {
+   "no-primary": 32,
+   "a11y": 34,
+   "jargon": 9,
+   "choice-overload": 16,
+   "small-target": 5,
+   "dead-end": 3,
+   "dialog-no-forward": 3,
+   "out-of-thumb": 4,
+   "reading-level": 3,
+   "blocked": 1,
+   "dead-tap": 1,
+   "stall": 1,
+   "budget": 1,
+   "lost-place": 2
+  }
+ },
+ {
+  "at": "2026-12-14T14:26:21.793Z",
+  "ease": 96,
+  "fails": 0,
+  "warns": 106,
+  "ease:newbie": 96,
+  "ease:impatient": 95,
+  "ease:rules-veteran": 97,
+  "ease:large-text": 96,
+  "taps:recruit": 3,
+  "taps:first-scene": 8,
+  "taps:check": 9,
+  "taps:ask-fate": 12,
+  "taps:read-rule": 6,
+  "byPersona": {
+   "newbie": 96,
+   "impatient": 95,
+   "rules-veteran": 97,
+   "large-text": 96
+  },
+  "kinds": {
+   "no-primary": 32,
+   "a11y": 34,
+   "jargon": 9,
+   "choice-overload": 17,
+   "small-target": 5,
+   "out-of-thumb": 4,
+   "reading-level": 3,
+   "lost-place": 2
+  }
+ },
+ {
+  "at": "2026-12-14T14:37:06.710Z",
+  "ease": 99,
+  "fails": 0,
+  "warns": 32,
+  "ease:parent-child": 99,
+  "ease:keyboard": 99,
+  "ease:voice": 95,
+  "ease:chaos": 99,
+  "ease:lost": 100,
+  "ease:cautious": 100,
+  "ease:screen-reader": 100,
+  "byPersona": {
+   "parent-child": 99,
+   "keyboard": 99,
+   "voice": 95,
+   "chaos": 99,
+   "lost": 100,
+   "cautious": 100,
+   "screen-reader": 100
+  },
+  "kinds": {
+   "small-target": 4,
+   "lost-place": 8,
+   "attention": 2,
+   "no-primary": 3,
+   "label-not-in-name": 14,
+   "late-in-reading-order": 1
+  }
+ },
+ {
+  "at": "2026-12-14T14:43:56.130Z",
+  "ease": 100,
+  "fails": 5,
+  "warns": 17,
+  "ease:non-rpg": 100,
+  "ease:rpg-veteran": 100,
+  "ease:gm": 100,
+  "ease:child": 100,
+  "ease:second-language": 100,
+  "ease:skimmer": 100,
+  "ease:one-handed": 100,
+  "ease:small-phone": 100,
+  "ease:tablet": 99,
+  "ease:colour-blind": 100,
+  "ease:low-light": 100,
+  "ease:bad-network": 97,
+  "byPersona": {
+   "non-rpg": 100,
+   "rpg-veteran": 100,
+   "gm": 100,
+   "child": 100,
+   "second-language": 100,
+   "skimmer": 100,
+   "one-handed": 100,
+   "small-phone": 100,
+   "tablet": 99,
+   "colour-blind": 100,
+   "low-light": 100,
+   "bad-network": 97
+  },
+  "kinds": {
+   "reading-level": 3,
+   "choice-overload": 2,
+   "no-primary": 10,
+   "attention": 2,
+   "no-feedback": 2,
+   "stall": 3
+  }
+ },
+ {
+  "at": "2026-12-14T14:46:06.059Z",
+  "ease": 100,
+  "fails": 3,
+  "warns": 0,
+  "ease:bad-network": 100,
+  "byPersona": {
+   "bad-network": 100
+  },
+  "kinds": {
+   "no-feedback": 1,
+   "stall": 2
+  }
+ },
+ {
+  "at": "2026-12-14T22:35:43.133Z",
+  "ease": 100,
+  "fails": 2,
+  "warns": 6,
+  "ease:voice": 99,
+  "ease:bad-network": 100,
+  "ease:newbie": 100,
+  "taps:recruit": 3,
+  "taps:first-scene": 7,
+  "taps:check": 9,
+  "taps:ask-fate": 13,
+  "taps:read-rule": 6,
+  "byPersona": {
+   "voice": 99,
+   "bad-network": 100,
+   "newbie": 100
+  },
+  "kinds": {
+   "label-not-in-name": 4,
+   "no-feedback": 1,
+   "stall": 1,
+   "lost-place": 2
+  }
+ },
+ {
+  "at": "2026-12-14T22:46:59.862Z",
+  "ease": 100,
+  "fails": 2,
+  "warns": 0,
+  "ease:bad-network": 100,
+  "ease:voice": 100,
+  "byPersona": {
+   "bad-network": 100,
+   "voice": 100
+  },
+  "kinds": {
+   "no-feedback": 1,
+   "stall": 1
+  }
+ },
+ {
+  "at": "2026-12-14T22:50:15.024Z",
+  "ease": 100,
+  "fails": 4,
+  "warns": 8,
+  "ease:bad-network": 100,
+  "ease:newbie": 100,
+  "ease:impatient": 100,
+  "taps:recruit": 3,
+  "taps:first-scene": 7,
+  "taps:check": 9,
+  "taps:ask-fate": 13,
+  "taps:read-rule": 6,
+  "byPersona": {
+   "bad-network": 100,
+   "newbie": 100,
+   "impatient": 100
+  },
+  "kinds": {
+   "dead-tap": 2,
+   "stall": 3,
+   "rage-tap": 2,
+   "no-feedback": 1,
+   "no-primary": 1,
+   "choice-overload": 1,
+   "lost-place": 2
+  }
+ },
+ {
+  "at": "2026-12-14T23:07:57.446Z",
+  "ease": 100,
+  "fails": 6,
+  "warns": 14,
+  "ease:bad-network": 100,
+  "ease:impatient": 100,
+  "ease:chaos": 99,
+  "ease:parent-child": 100,
+  "byPersona": {
+   "bad-network": 100,
+   "impatient": 100,
+   "chaos": 99,
+   "parent-child": 100
+  },
+  "kinds": {
+   "stall": 3,
+   "small-target": 4,
+   "dead-tap": 5,
+   "no-feedback": 2,
+   "blocked": 1,
+   "lost-place": 4,
+   "no-primary": 1
+  }
+ },
+ {
+  "at": "2026-12-14T23:21:07.097Z",
+  "ease": 100,
+  "fails": 3,
+  "warns": 12,
+  "ease:bad-network": 100,
+  "ease:impatient": 100,
+  "ease:chaos": 99,
+  "ease:parent-child": 100,
+  "byPersona": {
+   "bad-network": 100,
+   "impatient": 100,
+   "chaos": 99,
+   "parent-child": 100
+  },
+  "kinds": {
+   "stall": 2,
+   "small-target": 4,
+   "dead-tap": 3,
+   "no-feedback": 1,
+   "lost-place": 4,
+   "no-primary": 1
+  }
+ },
+ {
+  "at": "2026-12-14T23:24:24.489Z",
+  "ease": 100,
+  "fails": 0,
+  "warns": 6,
+  "ease:bad-network": 100,
+  "ease:chaos": 99,
+  "byPersona": {
+   "bad-network": 100,
+   "chaos": 99
+  },
+  "kinds": {
+   "small-target": 1,
+   "attention": 1,
+   "lost-place": 2,
+   "no-primary": 1,
+   "dead-tap": 1
+  }
+ },
+ {
+  "at": "2026-12-14T23:43:03.221Z",
+  "ease": 100,
+  "fails": 6,
+  "warns": 29,
+  "ease:newbie": 100,
+  "ease:non-rpg": 100,
+  "ease:rpg-veteran": 100,
+  "ease:rules-veteran": 100,
+  "ease:gm": 100,
+  "ease:child": 100,
+  "ease:parent-child": 99,
+  "ease:second-language": 100,
+  "ease:impatient": 99,
+  "ease:cautious": 100,
+  "ease:lost": 100,
+  "ease:skimmer": 100,
+  "ease:chaos": 97,
+  "ease:large-text": 100,
+  "ease:screen-reader": 100,
+  "ease:one-handed": 100,
+  "ease:small-phone": 100,
+  "ease:tablet": 99,
+  "ease:colour-blind": 100,
+  "ease:low-light": 100,
+  "ease:keyboard": 99,
+  "ease:voice": 100,
+  "ease:bad-network": 100,
+  "taps:recruit": 3,
+  "taps:first-scene": 8,
+  "taps:check": 9,
+  "taps:ask-fate": 12,
+  "taps:read-rule": 6,
+  "byPersona": {
+   "newbie": 100,
+   "non-rpg": 100,
+   "rpg-veteran": 100,
+   "rules-veteran": 100,
+   "gm": 100,
+   "child": 100,
+   "parent-child": 99,
+   "second-language": 100,
+   "impatient": 99,
+   "cautious": 100,
+   "lost": 100,
+   "skimmer": 100,
+   "chaos": 97,
+   "large-text": 100,
+   "screen-reader": 100,
+   "one-handed": 100,
+   "small-phone": 100,
+   "tablet": 99,
+   "colour-blind": 100,
+   "low-light": 100,
+   "keyboard": 99,
+   "voice": 100,
+   "bad-network": 100
+  },
+  "kinds": {
+   "reading-level": 3,
+   "choice-overload": 1,
+   "small-target": 9,
+   "blocked": 3,
+   "no-feedback": 1,
+   "stall": 2,
+   "no-primary": 12,
+   "dead-tap": 1,
+   "late-in-reading-order": 1,
+   "not-recovered": 2
+  }
+ },
+ {
+  "at": "2026-12-14T23:53:14.684Z",
+  "ease": 100,
+  "fails": 3,
+  "warns": 2,
+  "ease:impatient": 100,
+  "ease:chaos": 100,
+  "ease:parent-child": 100,
+  "ease:lost": 100,
+  "byPersona": {
+   "impatient": 100,
+   "chaos": 100,
+   "parent-child": 100,
+   "lost": 100
+  },
+  "kinds": {
+   "no-feedback": 1,
+   "stall": 2,
+   "no-primary": 1,
+   "dead-tap": 1
+  }
+ },
+ {
+  "at": "2026-12-15T00:02:11.276Z",
+  "ease": 100,
+  "fails": 0,
+  "warns": 3,
+  "ease:impatient": 100,
+  "ease:chaos": 100,
+  "byPersona": {
+   "impatient": 100,
+   "chaos": 100
+  },
+  "kinds": {
+   "dead-tap": 2,
+   "no-primary": 1
+  }
+ }
+]
