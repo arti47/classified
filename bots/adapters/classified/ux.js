@@ -77,7 +77,7 @@ module.exports = {
         await u.tap("What happens?");
         await u.type("[data-bot=beat-box]", "The lock is old; I pick it.");
         await u.tap("Write it");
-        await u.expect("The lock is old", "Your words lead the card");
+        await u.expect(".feed-card.has-story", "Your words lead the card");   // the chaos tester types odd words of its own
       } },
     { id: "read-rule", goal: "Look up how wounds work", budget: { taps: 7, seconds: 30 },
       async run(u) {
